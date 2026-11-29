@@ -198,6 +198,7 @@ window.langUZ = {
     home_row_tales_until: "{date} gacha",
     home_row_vo: "Ertakni ovozlashtirish",
     home_row_vo_paid: "Ertaklarni ovozlashtirish",
+    home_vo_trial_daily_sub: "Har bir kechki ertakni bepul ovozlashtirish mumkin",
     home_vo_trial_sub_one: "Butun sinov davri uchun {n} ta ovozlashtirish",
     home_vo_trial_sub_other: "Butun sinov davri uchun {n} ta ovozlashtirish",
     home_row_kids: "Farzand profillari",

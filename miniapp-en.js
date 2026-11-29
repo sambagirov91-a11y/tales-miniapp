@@ -198,6 +198,7 @@ window.langEN = {
     home_row_tales_until: "Until {date}",
     home_row_vo: "Tale voice-over",
     home_row_vo_paid: "Tale voice-overs",
+    home_vo_trial_daily_sub: "Every evening tale can be voiced for free",
     home_vo_trial_sub_one: "{n} voice-over for the whole trial",
     home_vo_trial_sub_other: "{n} voice-overs for the whole trial",
     home_row_kids: "Child profiles",
