@@ -1064,10 +1064,13 @@ function renderHomeIncluded() {
     // Озвучки: в триале — сколько даёт пробный период, на тарифе — сколько в месяц
     const voTotal = trial ? Number(allowances.trial_voiceovers) : (plan ? Number(plan.voiceovers) : NaN);
     let voSub;
-    if (trial) voSub = Number.isFinite(voTotal) && voTotal > 0 ? trPlural('home_vo_trial_sub', voTotal) : tr('tariff_voiceovers_none');
+    // Пул пробника (29.11.2026): каждую вечернюю сказку пробного периода можно озвучить без лимита — счётчик не показываем
+    const dailyTrialVo = trial && !!allowances.trial_daily_voiceover;
+    if (dailyTrialVo) voSub = tr('home_vo_trial_daily_sub');
+    else if (trial) voSub = Number.isFinite(voTotal) && voTotal > 0 ? trPlural('home_vo_trial_sub', voTotal) : tr('tariff_voiceovers_none');
     else if (plan) voSub = plan.voiceovers === 1 ? tr('tariff_voiceovers_one') : plan.voiceovers > 0 ? tr('tariff_voiceovers_n', { n: plan.voiceovers }) : tr('tariff_voiceovers_none');
     else voSub = '';
-    const hasLeft = left !== null && left !== undefined && Number.isFinite(Number(left));
+    const hasLeft = !dailyTrialVo && left !== null && left !== undefined && Number.isFinite(Number(left));
     rows.push({
         icon: 'headphones', title: tr(trial ? 'home_row_vo' : 'home_row_vo_paid'), sub: voSub,
         val: hasLeft ? tr('home_val_left', { n: Number(left) }) : '',

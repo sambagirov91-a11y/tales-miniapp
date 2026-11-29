@@ -209,6 +209,7 @@ window.langRU = {
     home_row_tales_until: "До {date}",
     home_row_vo: "Озвучка сказки",
     home_row_vo_paid: "Озвучки сказок",
+    home_vo_trial_daily_sub: "Каждую вечернюю сказку можно озвучить бесплатно",
     home_vo_trial_sub_one: "{n} озвучка на весь пробный период",
     home_vo_trial_sub_few: "{n} озвучки на весь пробный период",
     home_vo_trial_sub_many: "{n} озвучек на весь пробный период",
