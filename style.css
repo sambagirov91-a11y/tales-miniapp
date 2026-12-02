@@ -957,6 +957,52 @@ body.light-theme .tariff-note { border-color: rgba(180, 83, 9, 0.45); background
 @keyframes sheetUp { from { transform: translateY(40px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
 @keyframes sheetFade { from { opacity: 0; } to { opacity: 1; } }
 
+/* Окно тарифов во весь экран (02.12.2026). Класс .tariff-sheet общий для всех шторок, поэтому всё полноэкранное —
+   только под модификатором --full: сверху «Назад» и крестик, под ними вкладки, прокручивается только содержимое */
+.tariff-sheet--full { align-items: stretch; }
+.tariff-sheet--full .tariff-sheet__panel {
+    display: flex; flex-direction: column; width: 100%; max-width: none; height: 100%; max-height: none; overflow: hidden;
+    padding: calc(12px + env(safe-area-inset-top)) max(16px, calc((100% - 520px) / 2)) 0;
+    border: 0; border-radius: 0; box-shadow: none; animation: sheetFade 0.2s ease;
+}
+.tariff-sheet__body {
+    flex: 1 1 auto; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch; overscroll-behavior: contain;
+    padding: 2px 0 calc(24px + env(safe-area-inset-bottom));
+}
+.tariff-topbar { flex: 0 0 auto; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 12px; }
+.tariff-topbar__back {
+    display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 0 14px 0 8px; border-radius: 12px; cursor: pointer;
+    font: inherit; font-size: 14px; font-weight: 700; color: var(--text-main);
+    border: 1px solid var(--glass-border); background: rgba(128, 128, 128, 0.15); -webkit-tap-highlight-color: transparent;
+}
+.tariff-topbar__back .ic { font-size: 18px; }
+.tariff-tabs { flex: 0 0 auto; display: flex; margin: 0 0 14px; border-bottom: 1px solid var(--glass-border); }
+.tariff-tab {
+    flex: 1 1 0; min-width: 0; min-height: 44px; padding: 8px 6px; margin-bottom: -1px; cursor: pointer;
+    font: inherit; font-size: 15px; font-weight: 800; color: var(--text-muted);
+    background: transparent; border: 0; border-bottom: 3px solid transparent; -webkit-tap-highlight-color: transparent;
+}
+.tariff-tab.is-active { color: var(--gold-main); border-bottom-color: var(--gold-main); }
+/* Вкладка «Аудио лимиты»: одна озвучка и пакеты — что покупаем, цена одной и кнопка с общей суммой */
+.audio-offers { display: flex; flex-direction: column; gap: 12px; }
+.audio-offers__balance { margin: 0 0 12px; font-size: 14px; font-weight: 700; color: var(--text-main); }
+.audio-offers__empty { margin: 0; padding: 18px 12px; text-align: center; font-size: 14px; line-height: 1.4; color: var(--text-muted); }
+.audio-offer { padding: 14px; border-radius: 18px; border: 1px solid var(--glass-border); background: var(--glass-bg); }
+.audio-offer--pack {
+    border-color: rgba(16, 185, 129, 0.4);
+    background: linear-gradient(150deg, rgba(16, 185, 129, 0.18) 0%, rgba(16, 185, 129, 0.04) 70%), var(--glass-bg);
+}
+.audio-offer__info { display: flex; align-items: center; gap: 12px; margin-bottom: 12px; }
+.audio-offer__icon {
+    display: grid; place-items: center; flex: 0 0 auto; width: 44px; height: 44px; border-radius: 14px; font-size: 24px;
+    color: #fb923c; background: rgba(249, 115, 22, 0.18); border: 1px solid rgba(249, 115, 22, 0.4);
+}
+.audio-offer--pack .audio-offer__icon { color: #34d399; background: rgba(16, 185, 129, 0.2); border-color: rgba(16, 185, 129, 0.4); }
+body.light-theme .audio-offer__icon { color: #c2410c; }
+body.light-theme .audio-offer--pack .audio-offer__icon { color: #047857; }
+.audio-offer__name { font-size: 16px; font-weight: 800; line-height: 1.25; color: var(--text-main); }
+.audio-offer__each { margin-top: 2px; font-size: 13.5px; color: var(--text-muted); }
+
 /* Компактное окно тарифов: три карточки помещаются на одном экране */
 .tariff-cards { display: flex; flex-direction: column; gap: 12px; }
 

@@ -1148,9 +1148,38 @@ function planStateForEvent() {
 // ОКНО ВЫБОРА ТАРИФА
 // ---------------------------------------------------------------------
 // source — откуда открыли окно (для аналитики): paywall, profile, promo, children_limit
-function openTariffs(source) {
+// tab — 'audio': сразу вкладка «Аудио лимиты» (зелёная кнопка читалки); она есть только при оплаченном тарифе
+let tariffTab = 'plans';              // открытая вкладка окна: 'plans' — тарифы, 'audio' — аудио лимиты
+let tariffAudioLoading = false;       // идёт запрос цен и пакетов для вкладки «Аудио лимиты»
+let voiceoverBalanceKnown = false;    // баланс озвучек хотя бы раз пришёл с сервера (иначе число не показываем)
+let buyingVoiceoverOffer = false;
+// Вкладка «Аудио лимиты» — только при оплаченном тарифе (в том числе прежняя подписка); пробный период и «доступ закончился» — нет
+function tariffAudioAllowed() {
+    const access = (profileData && profileData.access) || {};
+    return !!(access.hasAccess && !access.isTrial);
+}
+// Системная кнопка «Назад» Telegram: общий обработчик на читалку и окно тарифов (окно может быть открыто поверх читалки —
+// тогда «Назад» закрывает только его). Обработчик вешается один раз, дальше кнопку только показываем и прячем.
+let telegramBackBound = false;
+function onTelegramBack() {
+    if (tariffSheetOpen) closeTariffs();
+    else if (currentStory) closeReader();
+}
+function showTelegramBack() {
+    try {
+        if (!tg || !tg.BackButton) return;
+        if (!telegramBackBound) { tg.BackButton.onClick(onTelegramBack); telegramBackBound = true; }
+        tg.BackButton.show();
+    } catch (e) { /* старые клиенты */ }
+}
+function hideTelegramBack() {
+    try { if (tg && tg.BackButton) tg.BackButton.hide(); } catch (e) { /* старые клиенты */ }
+}
+function openTariffs(source, tab) {
     if (!userExists || !profileData || !profileData.tariffs) return;
-    trackAppEvent({ event_name: 'subscription_offer_viewed', source: typeof source === 'string' ? source : 'other', plan_state: planStateForEvent() });
+    tariffTab = tab === 'audio' && tariffAudioAllowed() && el('tariffPaneAudio') ? 'audio' : 'plans';
+    // Событие «увидел предложение подписки» — только когда человек попал на тарифы, а не сразу на покупку озвучек
+    if (tariffTab === 'plans') trackAppEvent({ event_name: 'subscription_offer_viewed', source: typeof source === 'string' ? source : 'other', plan_state: planStateForEvent() });
     tariffSheetOpen = true;
     tariffTermMonths = 1;
     renderTariffSheet();
@@ -1158,8 +1187,12 @@ function openTariffs(source) {
     if (!sheet) return;
     sheet.hidden = false;
     document.body.classList.add('sheet-open');
+    showTelegramBack();
+    const body = el('tariffSheetBody');
+    if (body) body.scrollTop = 0;
     const panel = sheet.querySelector('.tariff-sheet__panel');
-    if (panel) { panel.scrollTop = 0; try { panel.focus({ preventScroll: true }); } catch (e) { /* не страшно */ } }
+    if (panel) { try { panel.focus({ preventScroll: true }); } catch (e) { /* не страшно */ } }
+    if (tariffAudioAllowed()) loadTariffAudio();
 }
 function closeTariffs() {
     tariffSheetOpen = false;
@@ -1167,6 +1200,86 @@ function closeTariffs() {
     const sheet = el('tariffSheet');
     if (sheet) sheet.hidden = true;
     document.body.classList.remove('sheet-open');
+    if (!currentStory) hideTelegramBack();       // читалка под окном открыта — «Назад» остаётся ей
+}
+// Переключение вкладок окна
+function setTariffTab(tab) {
+    const next = tab === 'audio' && tariffAudioAllowed() ? 'audio' : 'plans';
+    if (next === tariffTab) return;
+    tariffTab = next;
+    renderTariffSheet();
+    const body = el('tariffSheetBody');
+    if (body) body.scrollTop = 0;
+    haptic('select');
+}
+// Цены и пакеты для вкладки «Аудио лимиты» приходят в check-balance; читалка запрашивает их сама, а окно тарифов
+// открывают и из профиля, и со вкладки «Дети» — поэтому при открытии запрашиваем заново
+function loadTariffAudio() {
+    if (tariffAudioLoading) return;
+    tariffAudioLoading = true;
+    renderTariffAudio();
+    refreshVoiceoverBalance().then(() => {
+        tariffAudioLoading = false;
+        if (tariffSheetOpen) renderTariffAudio();
+    });
+}
+// Что продаётся на вкладке: одна озвучка (pack: null) и все пакеты
+function tariffAudioOffers() {
+    const offers = [];
+    if (voiceoverAmount > 0) offers.push({ pack: null, count: 1, amount: voiceoverAmount });
+    voiceoverPacks.forEach(pack => offers.push({ pack, count: pack.count, amount: pack.amount }));
+    return offers;
+}
+function renderTariffAudio() {
+    const list = el('tariffAudioList');
+    if (!list) return;
+    setText('tariffAudioTitle', tr('audio_tab_title'));
+    setText('tariffAudioSub', tr('audio_tab_sub'));
+    const balance = el('tariffAudioBalance');
+    if (balance) {
+        balance.textContent = voiceoverBalanceKnown ? tr('audio_tab_balance', { n: voiceoversLeft }) : '';
+        balance.style.display = voiceoverBalanceKnown ? 'block' : 'none';
+    }
+    const offers = tariffAudioOffers();
+    if (!offers.length) {
+        list.innerHTML = `<p class="audio-offers__empty">${escapeHtml(tr(tariffAudioLoading ? 'audio_tab_loading' : 'audio_tab_empty'))}</p>`;
+        return;
+    }
+    list.innerHTML = offers.map((offer, index) => {
+        const each = offer.pack ? `<div class="audio-offer__each">${escapeHtml(tr('pack_each', { price: formatPrice(offer.pack.unit_amount) }))}</div>` : '';
+        return `<article class="audio-offer${offer.pack ? ' audio-offer--pack' : ''}">
+            <div class="audio-offer__info">
+                <span class="audio-offer__icon" aria-hidden="true">${icon('mic')}</span>
+                <div><div class="audio-offer__name">${escapeHtml(trPlural('pack_name', offer.count))}</div>${each}</div>
+            </div>
+            <button class="audio-btn ${offer.pack ? 'audio-btn--green' : 'audio-btn--secondary'}" type="button" data-tariff-action="buy-audio" data-offer-index="${index}">
+                <span class="audio-btn__icon">${icon('card')}</span><span>${escapeHtml(tr('audio_tab_buy', { price: formatPrice(offer.amount) }))}</span>
+            </button>
+        </article>`;
+    }).join('');
+}
+// Покупка с вкладки «Аудио лимиты»: ссылку Payme даёт сервер; оплату открываем, только если сумма в ответе совпала
+// с той, что на кнопке (как в окне пакета). После возврата из Payme баланс проверяет общий checkVoiceoverPayment.
+async function buyVoiceoverOffer(index, button) {
+    const offer = tariffAudioOffers()[index];
+    if (!offer || buyingVoiceoverOffer || !tariffAudioAllowed()) return;
+    buyingVoiceoverOffer = true;
+    const label = button ? button.innerHTML : '';
+    if (button) { button.disabled = true; button.innerHTML = packBuyContent(tr('audio_pay_opening'), 'hourglass'); }
+    try {
+        const body = { language: currentLang };
+        if (offer.pack) { if (offer.pack.id) body.pack_id = offer.pack.id; else body.pack = true; }
+        const data = await api('/api/user/voiceover-payment-link', { method: 'POST', body });
+        if (!data.url || Number(data.amount) !== offer.amount) throw new Error(tr(offer.pack ? 'pack_error' : 'error_generic'));
+        awaitingVoiceoverPayment = { balanceBefore: voiceoversLeft };
+        openLink(data.url);
+    } catch (err) {
+        console.error(err);
+        showAlert(err.message || tr('error_generic'));
+    } finally {
+        buyingVoiceoverOffer = false;
+        if (button && button.isConnected) { button.disabled = false; button.innerHTML = label; }
+    }
 }
 // Старое имя функции: на случай, если Telegram показал закэшированный index.html
 function initiatePayment() { openTariffs(); }
@@ -1261,6 +1374,21 @@ function renderTariffSheet() {
     setText('tariffSheetSub', tr(tariffTermMonths > 1 ? 'tariff_sheet_sub_term' : 'tariff_sheet_sub', { n: tariffTermMonths }));
     const closeBtn = el('tariffSheetClose');
     if (closeBtn) closeBtn.setAttribute('aria-label', tr('tariff_sheet_close'));
+    setText('tariffSheetBackLabel', tr('tariff_back'));
+    // Вкладки — только при оплаченном тарифе; иначе в окне одни тарифы, как раньше
+    const withAudio = tariffAudioAllowed();
+    if (!withAudio) tariffTab = 'plans';
+    const tabs = el('tariffTabs');
+    if (tabs) tabs.style.display = withAudio ? 'flex' : 'none';
+    [['plans', 'tariffTabPlans', 'tariffPanePlans', 'tariff_tab_plans'], ['audio', 'tariffTabAudio', 'tariffPaneAudio', 'tariff_tab_audio']].forEach(([name, tabId, paneId, key]) => {
+        const on = tariffTab === name;
+        const tab = el(tabId);
+        if (tab) { tab.textContent = tr(key); tab.classList.toggle('is-active', on); tab.setAttribute('aria-selected', String(on)); }
+        const pane = el(paneId);
+        if (pane) pane.hidden = !on;
+    });
+    sheet.setAttribute('aria-labelledby', tariffTab === 'audio' ? 'tariffAudioTitle' : 'tariffSheetTitle');
+    renderTariffAudio();
 
     let note = '';
     if (activeSub && t.legacy) note = tr('tariff_note_legacy', { date: formatDate(access.endDate) });
@@ -1294,6 +1422,8 @@ document.addEventListener('click', (event) => {
     if (action === 'close') closeTariffs();
     else if (action === 'open') openTariffs(node.getAttribute('data-tariff-source') || 'other');
     else if (action === 'choose') payForTariff(node.getAttribute('data-tariff-id'), node);
+    else if (action === 'tab') setTariffTab(node.getAttribute('data-tariff-tab'));
+    else if (action === 'buy-audio') buyVoiceoverOffer(Number(node.getAttribute('data-offer-index')), node);
     else if (action === 'term') {
         const months = Math.floor(Number(node.getAttribute('data-term-months')));
         if (months >= 1 && months !== tariffTermMonths) { tariffTermMonths = months; renderTariffSheet(); haptic('select'); }
@@ -2249,7 +2379,7 @@ async function openReader(storyId, options) {
         document.body.style.overflow = 'hidden';
     }
     try {
-        if (tg && tg.BackButton) { tg.BackButton.show(); tg.BackButton.onClick(closeReader); }
+        showTelegramBack();
     } catch (e) { /* старые клиенты */ }
 
     renderFeedbackBlocks(story);
@@ -2271,9 +2401,7 @@ function closeReader() {
     if (el('readerImg')) el('readerImg').src = '';
     if (el('readerText')) el('readerText').innerHTML = '';
     currentStory = null;
-    try {
-        if (tg && tg.BackButton) { tg.BackButton.offClick(closeReader); tg.BackButton.hide(); }
-    } catch (e) { /* старые клиенты */ }
+    if (!tariffSheetOpen) hideTelegramBack();
 }
 // =====================================================================
 // ОШИБКИ В ТЕКСТЕ («Нашли ошибку?»)
@@ -3424,6 +3552,7 @@ async function refreshVoiceoverBalance() {
         if (data.voiceover_amount) voiceoverAmount = Number(data.voiceover_amount);
         voiceoverPacks = parseVoiceoverPacks(data);
         voiceoverPack = voiceoverPacks.find(p => p.main) || voiceoverPacks[0] || null;
+        voiceoverBalanceKnown = true;
         return true;
     } catch (err) {
         console.error('Не удалось получить баланс озвучек', err);
@@ -3734,6 +3863,24 @@ function updateAudioInterface(storyId, audioUrl, left) {
         return;
     }
 
+    // Доступ закончился (пробный период истёк или тариф не продлён): озвучку не продаём, предлагаем тариф (02.12.2026).
+    // В пробном периоде и при оплаченном тарифе — покупка, как раньше.
+    const accessNow = profileData && profileData.access;
+    if (accessNow && !accessNow.hasAccess) {
+        container.innerHTML = `
+            <div class="audio-card audio-card--paid">
+                ${audioHeader(icon('lock'), tr('audio_limit_title'), tr('audio_noaccess_desc'))}
+                <div class="audio-card__actions">
+                    <button class="audio-btn audio-btn--secondary" type="button" data-tariff-action="open" data-tariff-source="paywall">
+                        <span class="audio-btn__icon">${icon('crown')}</span>
+                        <span>${escapeHtml(tr('btn_pick_tariff'))}</span>
+                    </button>
+                </div>
+            </div>
+        `;
+        return;
+    }
+
     const buyLabel = voiceoverAmount
         ? tr('audio_buy_btn', { price: formatPrice(voiceoverAmount) })
         : tr('audio_buy_btn_plain');
@@ -3959,7 +4106,9 @@ async function checkVoiceoverPayment(retryOnce) {
     if (ok && voiceoversLeft > pending.balanceBefore) {
         awaitingVoiceoverPayment = null;
         if (currentStory) updateAudioInterface(currentStory.id, currentStory.audio_url, voiceoversLeft);
-        showAlert(tr('audio_pay_success'));
+        if (tariffSheetOpen) renderTariffAudio();
+        // Купили из читалки — подсказываем нажать «Озвучить»; из окна тарифов без открытой сказки — что озвучки на счёте
+        showAlert(tr(currentStory ? 'audio_pay_success' : 'audio_tab_pay_success'));
     } else if (retryOnce) {
         // Payme мог ещё не прислать подтверждение — проверим ещё раз через несколько секунд
         setTimeout(() => checkVoiceoverPayment(false), 5000);
@@ -3977,7 +4126,7 @@ document.addEventListener('click', (event) => {
     const action = button.getAttribute('data-audio-action');
     if (action === 'generate') requestAudioGeneration(storyId);
     else if (action === 'buy') buyAudioGeneration(storyId);
-    else if (action === 'pack') openPackSheet();
+    else if (action === 'pack') { if (tariffAudioAllowed()) openTariffs('other', 'audio'); else openPackSheet(); }
     else if (action === 'retry') { setAudioLoading(); loadAudioInterface(); }
 });
 
