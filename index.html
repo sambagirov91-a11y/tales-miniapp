@@ -8,12 +8,12 @@
     <!-- Самообновление: при запуске и возврате в приложение проверяет, не вышла ли новая версия (номера ?v= ниже), и перезагружается -->
     <script src="self-update.js?v=1"></script>
     <link rel="preload" as="image" href="logo.webp" type="image/webp">
-    <link rel="stylesheet" href="style.css?v=27">
+    <link rel="stylesheet" href="style.css?v=28">
     
     <!-- Подключаем внешние файлы со словарями для 3 языков -->
-<script src="miniapp-ru.js?v=41"></script>
-<script src="miniapp-uz.js?v=41"></script>
-<script src="miniapp-en.js?v=41"></script>
+<script src="miniapp-ru.js?v=42"></script>
+<script src="miniapp-uz.js?v=42"></script>
+<script src="miniapp-en.js?v=42"></script>
 </head>
 <body>
     <!-- Иконки интерфейса «Шахерезады» (SVG-спрайт, ~11 КБ, ~2,3 КБ в сжатии): <svg class="ic"><use href="#i-имя"></use></svg>. Иконки правятся прямо здесь (viewBox 24×24, линия 1.8, цвет currentColor) -->
@@ -331,10 +331,13 @@
                 <div id="audio-dynamic-content"></div>
             </div>
             <div id="readerText" class="reader-text"></div>
+            <!-- В конце сказки — «Поделиться» и «Подарить» (такая же пара стоит и после первого абзаца, app.js → readerTextHtml) -->
+            <div class="reader-actions-end">
             <!-- «Поделиться сказкой»: карточка в Telegram или ссылка на страницу сказки на сайте (app.js → ПОДЕЛИТЬСЯ) -->
             <button id="readerShareBtn" class="share-btn" type="button" data-share-action="open"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-share" xlink:href="#i-share"></use></svg><span>Поделиться сказкой</span></button>
             <!-- «Подарить сказку другому ребёнку»: форма и оплата (app.js → ПОДАРИТЬ СКАЗКУ) -->
             <button id="readerGiftBtn" class="share-btn gift-btn" type="button" data-gift-action="open"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-gift" xlink:href="#i-gift"></use></svg><span>Подарить эту сказку другому ребёнку</span></button>
+            </div>
             <button id="readerReportEndBtn" class="report-end-btn" type="button" data-report-action="start"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-edit" xlink:href="#i-edit"></use></svg><span>Нашли ошибку в тексте? Отметьте её</span></button>
             <!-- «Служба поддержки»: открывает чат с ботом поддержки (app.js → СЛУЖБА ПОДДЕРЖКИ) -->
             <button id="readerSupportBtn" class="support-btn" type="button" data-support-action="open"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-support" xlink:href="#i-support"></use></svg><span>Служба поддержки</span></button>
@@ -424,7 +427,7 @@
                     </header>
                     <!-- Выбор срока оплаты (1 / 3 / 6 мес.): app.js показывает его, только когда сервер прислал сроки (включаются в админке) -->
                     <div id="tariffTerms" class="tariff-terms" role="radiogroup" style="display: none;"></div>
-                    <div id="tariffCards" class="tariff-cards"></div>
+                    <div id="tariffCards" class="tariff-cards" role="radiogroup"></div>
                     <!-- Под карточками вся справочная часть: цена доп. озвучки и заметка (пробный период не сгорает, смена тарифа) -->
                     <p id="tariffFoot" class="tariff-foot" style="display: none;"></p>
                     <p id="tariffNote" class="tariff-note" style="display: none;"></p>
@@ -437,9 +440,17 @@
                             <p id="tariffAudioSub" class="tariff-sheet__sub"></p>
                         </div>
                     </header>
-                    <p id="tariffAudioBalance" class="audio-offers__balance" style="display: none;"></p>
-                    <div id="tariffAudioList" class="audio-offers"></div>
+                    <div id="tariffAudioBalance" class="audio-offers__balance" hidden></div>
+                    <div id="tariffAudioList" class="audio-offers" role="radiogroup"></div>
                 </div>
+            </div>
+            <!-- Внизу окна (03.12.2026): что выбрано — тариф или покупка озвучек — и одна кнопка оплаты; карточки только выбирают (app.js → renderTariffBuyBar) -->
+            <div id="tariffBuyBar" class="tariff-buybar" hidden>
+                <div class="tariff-buybar__info">
+                    <span id="tariffBuyLabel" class="tariff-buybar__label"></span>
+                    <span id="tariffBuyValue" class="tariff-buybar__value"></span>
+                </div>
+                <button id="tariffBuyBtn" class="tariff-buybar__btn" type="button" data-tariff-action="buy"></button>
             </div>
         </div>
     </div>
@@ -652,6 +663,6 @@
     <!-- Основной скрипт логики Mini App -->
     <!-- Алфавиты имени ребёнка: русская сказка — кириллица, узбекская и английская — латиница (копия name_script.js из репозитория Scheherazade) -->
     <script src="name-script.js?v=2"></script>
-    <script src="app.js?v=53"></script>
+    <script src="app.js?v=54"></script>
 </body>
 </html>
