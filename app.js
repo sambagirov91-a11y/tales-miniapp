@@ -710,7 +710,7 @@ function applyLanguage() {
     setIconText('lblParentCard', 'profile', tr('lbl_parent_card'));
     setIconText('lblTariffCard', 'crown', tr('lbl_tariff_card'));
     setIconText('lblSettingsCard', 'settings', tr('lbl_settings_card'));
-    setText('kidsFormBackBtn', tr('reader_back'));
+    setIconText('kidsFormBackBtn', 'back', tr('tariff_back'));
     setText('kidsFormCancelBtn', tr('btn_cancel'));
 
     setText('lblAppLang', tr('lbl_app_lang'));
@@ -748,7 +748,7 @@ function applyLanguage() {
     setIconText('lblArchiveStories', 'tales', tr('lbl_archive_stories'));
     setText('paywallText', tr('paywall_text'));
     setText('readerHeaderTitle', tr('reader_header'));
-    setText('readerBackBtn', tr('reader_back'));
+    setIconText('readerBackBtn', 'back', tr('tariff_back'));
     const promoCta = el('readerPromoCta');
     if (promoCta) promoCta.innerHTML = iconText('sparkles', tr('reader_promo_cta')) + icon('sparkles');
     applyReportTexts();
@@ -861,7 +861,6 @@ function renderBanners() {
 // СТАТУС ПОДПИСКИ, ТАРИФЫ И ТАЙМЕР АКЦИИ
 // Цены, лимиты и дедлайн акции решает сервер — здесь только показ.
 // =====================================================================
-const TARIFF_ICONS = { start: 'sprout', baby: 'teddy', kids: 'balloon' };   // символы спрайта иконок
 const TARIFF_POPULAR = 'baby';                    // на этой карточке бейдж «Популярный»
 let tariffSheetOpen = false;
 let tariffTimerInterval = null;
@@ -910,7 +909,7 @@ function renderTariffTerms(items, monthsList) {
         const on = m === tariffTermMonths;
         return `<button class="tariff-term${on ? ' is-active' : ''}" type="button" role="radio" aria-checked="${on}" data-tariff-action="term" data-term-months="${m}"><span>${escapeHtml(tr('tariff_term_label', { n: m }))}</span>${save}</button>`;
     }).join('');
-    box.style.display = 'flex';
+    box.style.display = 'grid';
 }
 
 // Обратный отсчёт: каждую секунду paint('чч:мм:сс'), по окончании — onEnd(). Возвращает таймер.
@@ -1153,6 +1152,9 @@ let tariffTab = 'plans';              // открытая вкладка окн�
 let tariffAudioLoading = false;       // идёт запрос цен и пакетов для вкладки «Аудио лимиты»
 let voiceoverBalanceKnown = false;    // баланс озвучек хотя бы раз пришёл с сервера (иначе число не показываем)
 let buyingVoiceoverOffer = false;
+// Выбор в окне (03.12.2026): нажатие на карточку только выделяет её, платят кнопкой внизу окна (renderTariffBuyBar)
+let tariffSelectedId = null;          // выбранный тариф (id из каталога); null — выбрать по умолчанию
+let tariffAudioPick = null;           // выбранная покупка на вкладке «Аудио лимиты»: 'single' или 'pack:<id>'
 // Вкладка «Аудио лимиты» — только при оплаченном тарифе (в том числе прежняя подписка); пробный период и «доступ закончился» — нет
 function tariffAudioAllowed() {
     const access = (profileData && profileData.access) || {};
@@ -1182,6 +1184,8 @@ function openTariffs(source, tab) {
     if (tariffTab === 'plans') trackAppEvent({ event_name: 'subscription_offer_viewed', source: typeof source === 'string' ? source : 'other', plan_state: planStateForEvent() });
     tariffSheetOpen = true;
     tariffTermMonths = 1;
+    tariffSelectedId = null;
+    tariffAudioPick = null;
     renderTariffSheet();
     const sheet = el('tariffSheet');
     if (!sheet) return;
@@ -1230,6 +1234,20 @@ function tariffAudioOffers() {
     voiceoverPacks.forEach(pack => offers.push({ pack, count: pack.count, amount: pack.amount }));
     return offers;
 }
+// Ключ покупки: одна озвучка — 'single', пакет — 'pack:<id>' (у старого сервера без id — по количеству)
+function audioOfferKey(offer) { return offer.pack ? 'pack:' + (offer.pack.id || offer.count) : 'single'; }
+function audioOfferName(offer) { return trPlural('audio_offer_name', offer.count); }
+// Что выделено на вкладке: выбор человека, а по умолчанию — главный пакет из админки (флажок «главный»), затем первый пакет
+function selectedAudioOffer() {
+    const offers = tariffAudioOffers();
+    if (!offers.length) return null;
+    let found = offers.find(o => audioOfferKey(o) === tariffAudioPick);
+    if (!found) {
+        found = offers.find(o => o.pack && o.pack.main) || offers.find(o => o.pack) || offers[0];
+        tariffAudioPick = audioOfferKey(found);
+    }
+    return found;
+}
 function renderTariffAudio() {
     const list = el('tariffAudioList');
     if (!list) return;
@@ -1237,26 +1255,47 @@ function renderTariffAudio() {
     setText('tariffAudioSub', tr('audio_tab_sub'));
     const balance = el('tariffAudioBalance');
     if (balance) {
-        balance.textContent = voiceoverBalanceKnown ? tr('audio_tab_balance', { n: voiceoversLeft }) : '';
-        balance.style.display = voiceoverBalanceKnown ? 'block' : 'none';
+        balance.innerHTML = voiceoverBalanceKnown
+            ? `<span>${escapeHtml(tr('audio_tab_balance_label'))}</span><strong>${escapeHtml(String(voiceoversLeft))}</strong>` : '';
+        balance.hidden = !voiceoverBalanceKnown;
     }
     const offers = tariffAudioOffers();
     if (!offers.length) {
         list.innerHTML = `<p class="audio-offers__empty">${escapeHtml(tr(tariffAudioLoading ? 'audio_tab_loading' : 'audio_tab_empty'))}</p>`;
+        if (tariffTab === 'audio') renderTariffBuyBar();
         return;
     }
-    list.innerHTML = offers.map((offer, index) => {
-        const each = offer.pack ? `<div class="audio-offer__each">${escapeHtml(tr('pack_each', { price: formatPrice(offer.pack.unit_amount) }))}</div>` : '';
-        return `<article class="audio-offer${offer.pack ? ' audio-offer--pack' : ''}">
-            <div class="audio-offer__info">
-                <span class="audio-offer__icon" aria-hidden="true">${icon('mic')}</span>
-                <div><div class="audio-offer__name">${escapeHtml(trPlural('pack_name', offer.count))}</div>${each}</div>
-            </div>
-            <button class="audio-btn ${offer.pack ? 'audio-btn--green' : 'audio-btn--secondary'}" type="button" data-tariff-action="buy-audio" data-offer-index="${index}">
-                <span class="audio-btn__icon">${icon('card')}</span><span>${escapeHtml(tr('audio_tab_buy', { price: formatPrice(offer.amount) }))}</span>
-            </button>
-        </article>`;
+    const chosen = selectedAudioOffer();
+    const single = voiceoverAmount > 0 ? voiceoverAmount : 0;           // цена одной озвучки для этого человека (с сервера)
+    const unitOf = (offer) => offer.pack ? offer.pack.unit_amount : offer.amount;
+    // «Самая низкая цена за штуку» — пакету с самой дешёвой озвучкой, если он дешевле разовой покупки
+    const packs = offers.filter(o => o.pack);
+    let best = packs.length ? packs.reduce((a, b) => (unitOf(b) < unitOf(a) ? b : a)) : null;
+    if (best && single && unitOf(best) >= single) best = null;
+    list.setAttribute('aria-label', tr('audio_tab_title'));
+    list.innerHTML = offers.map((offer) => {
+        const key = audioOfferKey(offer);
+        const on = !!chosen && key === audioOfferKey(chosen);
+        const isBest = offer === best;
+        const saving = offer.pack && single ? single * offer.count - offer.amount : 0;   // сколько дешевле, чем покупать по одной
+        let sub = tr('audio_offer_sub_single');
+        if (offer.pack) sub = isBest && packs.length > 1 ? tr('audio_offer_sub_best') : (saving > 0 ? tr('audio_offer_sub_cheaper') : tr('audio_offer_sub_pack'));
+        return `
+        <button class="audio-offer${on ? ' is-selected' : ''}" type="button" role="radio" aria-checked="${on}" data-tariff-action="select-audio" data-offer-key="${escapeHtml(key)}">
+            ${isBest ? `<span class="tariff-badge tariff-badge--best">${escapeHtml(tr('audio_offer_best'))}</span>` : ''}
+            <span class="audio-offer__info">
+                <span class="audio-offer__name">${escapeHtml(audioOfferName(offer))}</span>
+                <span class="audio-offer__sub">${escapeHtml(sub)}</span>
+                <span class="audio-offer__unit${isBest ? ' is-best' : ''}">${escapeHtml(tr('audio_offer_unit', { price: formatPrice(unitOf(offer)) }))}</span>
+                ${saving > 0 ? `<span class="audio-offer__saving">${escapeHtml(tr('audio_offer_saving', { price: formatPrice(saving) }))}</span>` : ''}
+            </span>
+            <span class="audio-offer__side">
+                <span class="audio-offer__price">${escapeHtml(formatPrice(offer.amount))}</span>
+                <span class="audio-offer__radio" aria-hidden="true"></span>
+            </span>
+        </button>`;
     }).join('');
+    if (tariffTab === 'audio') renderTariffBuyBar();
 }
 // Покупка с вкладки «Аудио лимиты»: ссылку Payme даёт сервер; оплату открываем, только если сумма в ответе совпала
 // с той, что на кнопке (как в окне пакета). После возврата из Payme баланс проверяет общий checkVoiceoverPayment.
@@ -1284,75 +1323,148 @@ async function buyVoiceoverOffer(index, button) {
 // Старое имя функции: на случай, если Telegram показал закэшированный index.html
 function initiatePayment() { openTariffs(); }
 
-function priceParts(tiyin) {
-    const sum = Math.round(Number(tiyin) / 100);
-    return { number: new Intl.NumberFormat(currentLang === 'en' ? 'en-GB' : 'ru-RU').format(sum), currency: tr('currency') };
+// Какой тариф выделен при открытии окна: действующий → с акцией → «Популярный» → первый, который можно выбрать
+function defaultTariffId(items) {
+    const pick = (test) => { const found = items.find(test); return found ? found.id : null; };
+    const open = (i) => i.state !== 'blocked_children';
+    return pick(i => i.state === 'current')
+        || pick(i => open(i) && i.promo_amount !== null && i.promo_amount !== undefined)
+        || pick(i => open(i) && i.id === TARIFF_POPULAR)
+        || pick(open)
+        || (items[0] ? items[0].id : null);
+}
+function selectedTariff(items) {
+    if (!items.some(i => i.id === tariffSelectedId)) tariffSelectedId = defaultTariffId(items);
+    return items.find(i => i.id === tariffSelectedId) || null;
+}
+// Цена тарифа на выбранный срок: несколько месяцев (акции на них нет) → акция → обычная цена
+function tariffPriceOf(item, months) {
+    const term = termOf(item, months || 1);
+    const promo = !term && item.promo_amount !== null && item.promo_amount !== undefined;
+    return { term, promo, amount: term ? term.amount : (promo ? item.promo_amount : item.price_amount) };
 }
 function tariffCardMarkup(item, context) {
     const id = escapeHtml(item.id);
-    const term = termOf(item, context.months || 1);                     // оплата сразу за несколько месяцев (акции на неё нет)
-    const promo = !term && item.promo_amount !== null && item.promo_amount !== undefined;
+    const { term, promo, amount } = tariffPriceOf(item, context.months);
     const current = item.state === 'current';
     const blocked = item.state === 'blocked_children';
-    const price = priceParts(term ? term.amount : (promo ? item.promo_amount : item.price_amount));
+    const selected = item.id === context.selectedId;
 
-    // Три короткие колонки: дети, сказка каждый вечер, озвучки (цена доп. озвучки — в подписи под карточками)
+    // Три колонки: подпись сверху, значение жирным — дети, сказка каждый вечер, озвучки в месяц (цена доп. озвучки — под карточками)
     const features = [
-        ['kids', item.max_children === 1 ? tr('tariff_children_one') : tr('tariff_children_many', { n: item.max_children })],
-        ['tales', tr('tariff_daily_tale')],
-        ['headphones', item.voiceovers === 1 ? tr('tariff_voiceovers_one') : item.voiceovers > 0 ? tr('tariff_voiceovers_n', { n: item.voiceovers }) : tr('tariff_voiceovers_none')]
-    ].map(([name, text]) => `
-        <li class="tariff-feature"><span class="tariff-feature__icon" aria-hidden="true">${icon(name)}</span><span class="tariff-feature__text">${escapeHtml(text)}</span></li>`).join('');
+        [tr('tariff_lbl_kids'), item.max_children === 1 ? tr('tariff_children_one') : tr('tariff_children_many', { n: item.max_children })],
+        [tr('tariff_lbl_tales'), tr('tariff_val_tales')],
+        [tr('tariff_lbl_voice'), item.voiceovers > 0 ? tr('tariff_val_voice', { n: item.voiceovers }) : tr('tariff_val_voice_none')]
+    ].map(([label, value]) => `<span class="tariff-feature">${escapeHtml(label)}<b>${escapeHtml(value)}</b></span>`).join('');
 
     // Бейдж: «Ваш тариф» важнее акции, акция важнее «Популярного»
     const badge = current ? `<span class="tariff-badge tariff-badge--current">${escapeHtml(tr('tariff_badge_current'))}</span>`
         : (promo ? `<span class="tariff-badge tariff-badge--promo">${iconText('flame', tr('tariff_badge_promo'))}</span>`
-        : (item.id === TARIFF_POPULAR ? `<span class="tariff-badge tariff-badge--popular">${iconText('crown', tr('tariff_badge_popular'))}</span>` : ''));
+        : (item.id === TARIFF_POPULAR ? `<span class="tariff-badge tariff-badge--popular">${escapeHtml(tr('tariff_badge_popular'))}</span>` : ''));
 
-    const oldPrice = promo ? `<span class="tariff-price__old">${escapeHtml(formatPrice(item.price_amount))}</span>`
-        : (term && Number(term.discount_percent) > 0 ? `<span class="tariff-price__old">${escapeHtml(formatPrice(item.price_amount * term.months))}</span>` : '');
+    const oldAmount = promo ? item.price_amount : (term && Number(term.discount_percent) > 0 ? item.price_amount * term.months : null);
     const per = term ? tr('tariff_per_term', { n: term.months }) : tr('tariff_per_period');
     const perMonth = term && term.monthly_amount ? `<span class="tariff-price__per">${escapeHtml(tr('tariff_per_month_equiv', { price: formatPrice(term.monthly_amount) }))}</span>` : '';
     const tag = tariffTag(item);
     const promoLine = promo ? `
-        <div class="tariff-promo">
-            <span>${escapeHtml(tr('tariff_promo_first'))}</span>
-            <span class="tariff-promo__left">${escapeHtml(tr('tariff_promo_left'))} <b id="tariffPromoCountdown">--:--:--</b></span>
-        </div>` : '';
-
-    let action;
-    if (blocked) {
-        action = `
-            <p class="tariff-card__hint">${escapeHtml(tr('tariff_blocked', { count: context.t.children_count, max: item.max_children }))}</p>
-            <button class="tariff-btn tariff-btn--ghost" type="button" data-tariff-action="children">${escapeHtml(tr('tariff_btn_children'))}</button>`;
-    } else {
-        const label = current ? tr('tariff_btn_renew') : (context.switching ? tr('tariff_btn_switch') : tr('tariff_btn_choose'));
-        action = `<button class="tariff-btn" type="button" data-tariff-action="choose" data-tariff-id="${id}">${escapeHtml(label)}</button>`;
-    }
+            <span class="tariff-promo">
+                <span>${escapeHtml(tr('tariff_promo_first'))}</span>
+                <span class="tariff-promo__left">${escapeHtml(tr('tariff_promo_left'))} <b id="tariffPromoCountdown">--:--:--</b></span>
+            </span>` : '';
+    const hint = blocked ? `<span class="tariff-card__hint">${escapeHtml(tr('tariff_blocked', { count: context.t.children_count, max: item.max_children }))}</span>` : '';
 
     return `
-        <article class="tariff-card tariff-card--${id}${current ? ' is-current' : ''}${blocked ? ' is-blocked' : ''}${promo ? ' has-promo' : ''}">
+        <button class="tariff-card tariff-card--${id}${selected ? ' is-selected' : ''}${current ? ' is-current' : ''}${blocked ? ' is-blocked' : ''}${promo ? ' has-promo' : ''}" type="button" role="radio" aria-checked="${selected}" data-tariff-action="select" data-tariff-id="${id}">
             ${badge}
-            <header class="tariff-card__header">
-                <span class="tariff-card__icon" aria-hidden="true">${icon(TARIFF_ICONS[item.id] || 'star')}</span>
-                <div class="tariff-card__title">
-                    <h3 class="tariff-card__name">${escapeHtml(tariffName(item.id))}</h3>
-                    ${tag ? `<p class="tariff-card__tag">${escapeHtml(tag)}</p>` : ''}
-                </div>
-                <div class="tariff-price">
-                    ${oldPrice}
-                    <div class="tariff-price__row">
-                        <span class="tariff-price__num">${escapeHtml(price.number)}</span>
-                        <span class="tariff-price__cur">${escapeHtml(price.currency)}</span>
-                    </div>
+            <span class="tariff-card__head">
+                <span class="tariff-card__title">
+                    <span class="tariff-card__name">${escapeHtml(tariffName(item.id))}</span>
+                    ${tag ? `<span class="tariff-card__tag">${escapeHtml(tag)}</span>` : ''}
+                </span>
+                <span class="tariff-price">
+                    ${oldAmount ? `<span class="tariff-price__old">${escapeHtml(formatPrice(oldAmount))}</span>` : ''}
+                    <span class="tariff-price__num">${escapeHtml(formatPrice(amount))}</span>
                     <span class="tariff-price__per">${escapeHtml(per)}</span>
                     ${perMonth}
-                </div>
-            </header>
-            ${promoLine}
-            <ul class="tariff-features">${features}</ul>
-            ${action}
-        </article>`;
+                </span>
+                <span class="tariff-card__radio" aria-hidden="true"></span>
+            </span>
+            <span class="tariff-features">${features}</span>${promoLine}${hint}
+        </button>`;
+}
+// Строка внизу окна: что выбрано и кнопка. Тарифы — «Оплатить / Продлить / Перейти», а если детей больше, чем позволяет
+// выбранный тариф, — «К профилям»; вкладка «Аудио лимиты» — «Купить» выбранную озвучку или пакет
+function renderTariffBuyBar() {
+    const bar = el('tariffBuyBar');
+    const button = el('tariffBuyBtn');
+    if (!bar || !button || !profileData || !profileData.tariffs) return;
+    let label = '';
+    let value = ['', ''];               // [название, цена]: длинное название сокращается многоточием, цена видна всегда
+    let text = '';
+    let ghost = false;
+    if (tariffTab === 'audio') {
+        const offer = selectedAudioOffer();
+        if (offer) {
+            label = tr('tariff_bar_choice');
+            value = [audioOfferName(offer), formatPrice(offer.amount)];
+            text = tr('tariff_bar_buy');
+        }
+    } else {
+        const t = profileData.tariffs;
+        const item = selectedTariff(t.items || []);
+        if (item) {
+            const access = profileData.access || {};
+            const switching = !!(access.hasAccess && !access.isTrial && !t.legacy);
+            label = tr('tariff_bar_plan');
+            value = [tariffName(item.id), formatPrice(tariffPriceOf(item, tariffTermMonths).amount)];
+            if (item.state === 'blocked_children') { text = tr('tariff_bar_children'); ghost = true; }
+            else if (item.state === 'current') text = tr('tariff_bar_renew');
+            else text = tr(switching ? 'tariff_bar_switch' : 'tariff_bar_pay');
+        }
+    }
+    bar.hidden = !text;
+    if (!text) return;
+    setText('tariffBuyLabel', label);
+    const valueNode = el('tariffBuyValue');
+    if (valueNode) valueNode.innerHTML = `<span class="tariff-buybar__name">${escapeHtml(value[0])}</span><span class="tariff-buybar__price"> · ${escapeHtml(value[1])}</span>`;
+    if (!button.disabled) button.textContent = text;
+    button.classList.toggle('tariff-buybar__btn--ghost', ghost);
+}
+// Выделить карточку без перерисовки окна (таймер акции в карточке продолжает идти)
+function markSelected(box, attr, value) {
+    if (!box) return;
+    box.querySelectorAll(`[${attr}]`).forEach((node) => {
+        const on = node.getAttribute(attr) === value;
+        node.classList.toggle('is-selected', on);
+        node.setAttribute('aria-checked', String(on));
+    });
+}
+function selectTariff(id) {
+    if (!id || id === tariffSelectedId) return;
+    tariffSelectedId = id;
+    markSelected(el('tariffCards'), 'data-tariff-id', id);
+    renderTariffBuyBar();
+    haptic('select');
+}
+function selectAudioOffer(key) {
+    if (!key || key === tariffAudioPick) return;
+    tariffAudioPick = key;
+    markSelected(el('tariffAudioList'), 'data-offer-key', key);
+    renderTariffBuyBar();
+    haptic('select');
+}
+// Кнопка внизу окна: оплатить выбранный тариф (или перейти к профилям детей) / купить выбранные озвучки
+function buyFromBar(button) {
+    if (tariffTab === 'audio') {
+        const chosen = selectedAudioOffer();
+        const index = chosen ? tariffAudioOffers().findIndex(o => audioOfferKey(o) === audioOfferKey(chosen)) : -1;
+        if (index >= 0) Promise.resolve(buyVoiceoverOffer(index, button)).then(renderTariffBuyBar);
+        return;
+    }
+    const item = profileData && profileData.tariffs ? selectedTariff(profileData.tariffs.items || []) : null;
+    if (!item) return;
+    if (item.state === 'blocked_children') { closeTariffs(); showChildrenSection(); return; }
+    Promise.resolve(payForTariff(item.id, button)).then(renderTariffBuyBar);
 }
 function renderTariffSheet() {
     const sheet = el('tariffSheet');
@@ -1379,7 +1491,7 @@ function renderTariffSheet() {
     const withAudio = tariffAudioAllowed();
     if (!withAudio) tariffTab = 'plans';
     const tabs = el('tariffTabs');
-    if (tabs) tabs.style.display = withAudio ? 'flex' : 'none';
+    if (tabs) tabs.style.display = withAudio ? 'grid' : 'none';
     [['plans', 'tariffTabPlans', 'tariffPanePlans', 'tariff_tab_plans'], ['audio', 'tariffTabAudio', 'tariffPaneAudio', 'tariff_tab_audio']].forEach(([name, tabId, paneId, key]) => {
         const on = tariffTab === name;
         const tab = el(tabId);
@@ -1397,7 +1509,12 @@ function renderTariffSheet() {
     const noteNode = el('tariffNote');
     if (noteNode) { noteNode.textContent = note; noteNode.style.display = note ? 'block' : 'none'; }
 
-    if (cards) cards.innerHTML = items.map(item => tariffCardMarkup(item, { t, switching, months: tariffTermMonths })).join('');
+    const chosen = selectedTariff(items);
+    if (cards) {
+        cards.setAttribute('aria-label', tr(activeSub ? 'tariff_sheet_title_change' : 'tariff_sheet_title_choose'));
+        cards.innerHTML = items.map(item => tariffCardMarkup(item, { t, switching, months: tariffTermMonths, selectedId: chosen ? chosen.id : null })).join('');
+    }
+    renderTariffBuyBar();
     // Цена доп. озвучки — одной строкой под карточками, если она одинакова на всех тарифах
     const extra = items.map(i => i.extra_voiceover_amount);
     const foot = el('tariffFoot');
@@ -1414,16 +1531,17 @@ function renderTariffSheet() {
             () => { tariffTimerInterval = null; reloadProfileAfterPromo(); });
     }
 }
-// Кнопки окна: закрыть, выбрать/продлить тариф, перейти к профилям детей
+// Кнопки окна: закрыть, вкладки, срок, выбор карточки, кнопка оплаты внизу, переход к профилям детей
 document.addEventListener('click', (event) => {
     const node = event.target.closest('[data-tariff-action]');
     if (!node) return;
     const action = node.getAttribute('data-tariff-action');
     if (action === 'close') closeTariffs();
     else if (action === 'open') openTariffs(node.getAttribute('data-tariff-source') || 'other');
-    else if (action === 'choose') payForTariff(node.getAttribute('data-tariff-id'), node);
+    else if (action === 'select') selectTariff(node.getAttribute('data-tariff-id'));
+    else if (action === 'select-audio') selectAudioOffer(node.getAttribute('data-offer-key'));
+    else if (action === 'buy') buyFromBar(node);
     else if (action === 'tab') setTariffTab(node.getAttribute('data-tariff-tab'));
-    else if (action === 'buy-audio') buyVoiceoverOffer(Number(node.getAttribute('data-offer-index')), node);
     else if (action === 'term') {
         const months = Math.floor(Number(node.getAttribute('data-term-months')));
         if (months >= 1 && months !== tariffTermMonths) { tariffTermMonths = months; renderTariffSheet(); haptic('select'); }
@@ -2430,9 +2548,9 @@ function splitSentences(paragraph) {
 function sentencesHtml(paragraph) {
     return splitSentences(paragraph).map(part => `<span class="sent">${escapeHtml(part)}</span>`).join('');
 }
-// Текст сказки по абзацам. Кнопка «Поделиться» встаёт и внутрь текста — после первого абзаца,
+// Текст сказки по абзацам. Пара «Поделиться» + «Подарить» встаёт и внутрь текста — после первого абзаца,
 // где набралось SHARE_INLINE_AFTER знаков, если после неё остаётся ещё заметная часть сказки
-// (иначе рядом и так кнопка в конце). Подпись кнопки — в data-label и рисуется CSS (::after),
+// (иначе рядом и так пара в конце). Подпись кнопок — в data-label и рисуется CSS (::after),
 // поэтому при выделении текста пальцем («Нашли ошибку?») она не попадает в выделенную фразу.
 const SHARE_INLINE_AFTER = 200;
 const SHARE_INLINE_MIN_REST = 300;
@@ -2447,8 +2565,12 @@ function shareInlineIndex(paragraphs) {
     return -1;
 }
 function shareInlineHtml() {
-    const label = escapeHtml(tr('share_btn'));
-    return `<div class="share-inline"><button type="button" class="share-btn share-btn--inline" data-share-action="open" data-label="${label}" aria-label="${label}">${icon('share')}</button></div>`;
+    const share = escapeHtml(tr('share_btn'));
+    const gift = escapeHtml(tr('gift_btn'));
+    return `<div class="share-inline">`
+        + `<button type="button" class="share-btn share-btn--inline" data-share-action="open" data-label="${share}" aria-label="${share}">${icon('share')}</button>`
+        + `<button type="button" class="share-btn gift-btn share-btn--inline reader-gift-inline" data-gift-action="open" data-label="${gift}" aria-label="${gift}">${icon('gift')}</button>`
+        + `</div>`;
 }
 function readerTextHtml(rawText) {
     const paragraphs = String(rawText || '').split('\n').filter(p => p.trim());
@@ -2628,7 +2750,7 @@ function canTelegramCard() {
 }
 function applyShareTexts() {
     setIconText('readerShareBtn', 'share', tr('share_btn'));
-    document.querySelectorAll('.share-btn--inline').forEach((button) => {
+    document.querySelectorAll('.share-btn--inline[data-share-action]').forEach((button) => {
         button.setAttribute('data-label', tr('share_btn'));
         button.setAttribute('aria-label', tr('share_btn'));
     });
@@ -2994,6 +3116,10 @@ function applyGiftTexts() {
     setText('giftPartReceived', tr('gift_part_received'));
     setText('giftPartSent', tr('gift_part_sent'));
     setIconText('readerGiftBtn', 'gift', tr('gift_btn'));
+    document.querySelectorAll('.reader-gift-inline').forEach((button) => {
+        button.setAttribute('data-label', tr('gift_btn'));
+        button.setAttribute('aria-label', tr('gift_btn'));
+    });
     setText('giftSheetTitle', tr('gift_title'));
     setText('giftPromoTitle', tr('gift_promo_title'));
     setText('giftPromoSub', tr('gift_promo_sub'));
@@ -3224,7 +3350,7 @@ async function openGiftSheet(forStoryId) {
     const storyId = forStoryId || (currentStory && currentStory.id);
     if (!storyId || giftSheetState.open || giftSheetState.busy) return;
     giftSheetState.busy = true;
-    const buttons = document.querySelectorAll('#readerGiftBtn, .gift-inline');
+    const buttons = document.querySelectorAll('#readerGiftBtn, .gift-inline, .reader-gift-inline');
     buttons.forEach(node => { node.disabled = true; });
     let options;
     try {
@@ -3451,6 +3577,8 @@ function applyGiftReader(story) {
         const node = el(id);
         if (node) node.style.display = unplaced ? 'none' : '';
     });
+    // «Поделиться» после первого абзаца — так же, как в конце: неразмещённый подарок не делится
+    document.querySelectorAll('#readerText .share-btn--inline[data-share-action]').forEach(node => { node.style.display = unplaced ? 'none' : ''; });
     if (unplaced) { hide('rating-block'); hide('comment-block'); }
 }
 document.addEventListener('click', (event) => {
