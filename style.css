@@ -29,6 +29,12 @@
     --star-on: #e8c46c;
     --blob-1: rgba(117, 94, 190, 0.16);
     --blob-2: rgba(233, 198, 107, 0.06);
+    /* Отступы от краёв экрана (03.12.2026) — по данным Telegram (--tg-*), а не env(): на Android WebView отдаёт в
+       env(safe-area-inset-top) высоту строки состояния, хотя мини-приложение под неё не заходит, и сверху была лишняя полоса.
+       Снизу — большее из двух. --buybar-lift — насколько строка оплаты в окне тарифов поднята над нижним краем. */
+    --safe-top: calc(var(--tg-safe-area-inset-top, 0px) + var(--tg-content-safe-area-inset-top, 0px));
+    --safe-bottom: max(env(safe-area-inset-bottom), var(--tg-safe-area-inset-bottom, 0px));
+    --buybar-lift: 10vh;
 }
 
 /* Светлая тема «Слоновая кость» (03.12.2026; раньше — «День в пустыне») */
@@ -210,7 +216,7 @@ body.light-theme .paywall-overlay { background: rgba(251, 247, 239, 0.7); }
 .reader-screen { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: var(--app-bg); z-index: 100; overflow-y: auto; display: flex; flex-direction: column; padding-bottom: 120px; }
 .reader-header {
     position: sticky; top: 0; z-index: 101; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 12px;
-    padding: 14px 18px; padding-top: calc(14px + env(safe-area-inset-top));
+    padding: 14px 18px; padding-top: calc(14px + var(--safe-top));
     border-radius: 0 0 19px 19px; border: 1px solid rgba(125, 110, 176, 0.22); border-top: 0;
     background: rgba(19, 19, 40, 0.96); box-shadow: 0 10px 30px rgba(0, 0, 0, 0.18);
 }
@@ -970,7 +976,7 @@ body.light-theme .tariff-note { color: #5b4a2c; background: #f7edd8; }
 .tariff-sheet--full .tariff-sheet__panel {
     --side: max(15px, calc((100% - 490px) / 2));
     display: flex; flex-direction: column; width: 100%; max-width: none; height: 100%; max-height: none; overflow: hidden;
-    padding: calc(14px + env(safe-area-inset-top)) 0 0;
+    padding: calc(14px + var(--safe-top)) 0 0;
     border: 0; border-radius: 0; box-shadow: none; background: var(--app-bg); animation: sheetFade 0.2s ease;
 }
 .tariff-sheet__body {
@@ -1006,7 +1012,7 @@ body.light-theme .tariff-tab.is-active, body.light-theme .tariff-term.is-active 
 /* Строка внизу окна: что выбрано (тариф или пакет) и кнопка оплаты */
 .tariff-buybar {
     flex: 0 0 auto; display: flex; align-items: center; gap: 12px;
-    padding: 10px var(--side, 15px) calc(10px + env(safe-area-inset-bottom));
+    padding: 10px var(--side, 15px) calc(10px + var(--safe-bottom) + var(--buybar-lift));   /* кнопка выше нижнего края на 10% экрана */
     background: rgba(13, 13, 32, 0.94); border-top: 1px solid #2c2c45; backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px);
 }
 .tariff-buybar[hidden] { display: none; }
