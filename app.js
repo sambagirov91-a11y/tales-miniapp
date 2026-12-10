@@ -283,17 +283,27 @@ async function boot() {
     const profileReady = !!(profileData && profileData.user && profileData.user.profile_complete);
     // Вечернее сообщение семье с несколькими детьми: кнопка «Поделиться» передаёт сказки вечера (share_pick=id1,id2,…),
     // сначала спрашиваем, чьей сказкой поделиться. Сообщение «Тариф закончился» и напоминания об окончании
-    // открывают сразу окно тарифов (open=tariffs). Параметры убираем, чтобы при перезагрузке окна не открывались снова.
+    // открывают сразу окно тарифов (open=tariffs). С 10.12.2026 такая кнопка несёт ещё метку сообщения (src) и личный
+    // номер напоминания (rid): с ними уходят события «открыл тарифы» и «нажал Оплатить» и запрос ссылки на оплату.
+    // «Озвучить сказку» в напоминании о продлении открывает список сказок (open=stories).
+    // Параметры убираем, чтобы при перезагрузке окна не открывались снова.
     const sharePick = (params.get('share_pick') || '').split(',').map(s => s.trim()).filter(Boolean);
     const openParam = params.get('open');
-    if (sharePick.length || openParam) {
+    const srcParam = params.get('src') || '';
+    const ridParam = params.get('rid') || '';
+    if (sharePick.length || openParam || srcParam || ridParam) {
         const cleanUrl = new URL(window.location.href);
         cleanUrl.searchParams.delete('share_pick');
         cleanUrl.searchParams.delete('open');
+        cleanUrl.searchParams.delete('src');
+        cleanUrl.searchParams.delete('rid');
         window.history.replaceState({}, '', cleanUrl.toString());
     }
+    if (REMINDER_RID_RE.test(ridParam)) offerRid = ridParam;
     if (openParam === 'tariffs' && profileReady) {
-        openTariffs('bot');
+        openTariffs(BOT_OFFER_SOURCES.includes(srcParam) ? srcParam : 'bot');
+    } else if (openParam === 'stories' && profileReady) {
+        switchAppTab('stories');
     } else if (openParam === 'gifts' && profileReady) {
         switchAppTab('stories');
         setGiftView('gifts');
@@ -1132,6 +1142,12 @@ function startPromoTimer(deadlineMs, keepsTrialDays) {
 // АНАЛИТИКА МИНИ-ПРИЛОЖЕНИЯ: три события уходят на сервер (POST /api/app/event) с подписью Telegram.
 // Без ожидания и без сообщений об ошибках — приложению аналитика не мешает. Что принимать, сервер решает сам.
 // ---------------------------------------------------------------------
+// Метки сообщений бота с кнопкой «Тарифы» (src) и личный номер напоминания (rid; 10.12.2026). Номер живёт до закрытия
+// приложения и уходит с событиями окна тарифов и с запросом ссылки на оплату — так сервер видит, какое сообщение сработало.
+const BOT_OFFER_SOURCES = ['renew_d2', 'renew_d1', 'renew_d0', 'trial_d2', 'trial_d1', 'trial_d0', 'ended'];
+const REMINDER_RID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+let offerRid = null;
+const withOfferRid = (body) => (offerRid ? { ...body, rid: offerRid } : body);
 function trackAppEvent(body) {
     if (!initData || !body) return;
     try { api('/api/app/event', { method: 'POST', body }).catch(() => {}); } catch (e) { /* аналитика не должна ломать экран */ }
@@ -1146,7 +1162,7 @@ function planStateForEvent() {
 // ---------------------------------------------------------------------
 // ОКНО ВЫБОРА ТАРИФА
 // ---------------------------------------------------------------------
-// source — откуда открыли окно (для аналитики): paywall, profile, promo, children_limit
+// source — откуда открыли окно (для аналитики): paywall, profile, promo, children_limit; из бота — bot или метка сообщения (BOT_OFFER_SOURCES)
 // tab — 'audio': сразу вкладка «Аудио лимиты» (зелёная кнопка читалки); она есть только при оплаченном тарифе
 let tariffTab = 'plans';              // открытая вкладка окна: 'plans' — тарифы, 'audio' — аудио лимиты
 let tariffAudioLoading = false;       // идёт запрос цен и пакетов для вкладки «Аудио лимиты»
@@ -1181,7 +1197,7 @@ function openTariffs(source, tab) {
     if (!userExists || !profileData || !profileData.tariffs) return;
     tariffTab = tab === 'audio' && tariffAudioAllowed() && el('tariffPaneAudio') ? 'audio' : 'plans';
     // Событие «увидел предложение подписки» — только когда человек попал на тарифы, а не сразу на покупку озвучек
-    if (tariffTab === 'plans') trackAppEvent({ event_name: 'subscription_offer_viewed', source: typeof source === 'string' ? source : 'other', plan_state: planStateForEvent() });
+    if (tariffTab === 'plans') trackAppEvent(withOfferRid({ event_name: 'subscription_offer_viewed', source: typeof source === 'string' ? source : 'other', plan_state: planStateForEvent() }));
     tariffSheetOpen = true;
     tariffTermMonths = 1;
     tariffSelectedId = null;
@@ -1563,7 +1579,7 @@ async function payForTariff(tariffId, button) {
     if (!item || item.state === 'blocked_children') return;
     const term = termOf(item, tariffTermMonths);                 // null — оплата на месяц
     // Нажали «Выбрать / Продлить» — ещё до вопроса про смену тарифа и до ссылки Payme
-    trackAppEvent({ event_name: 'subscription_cta_clicked', tariff_key: tariffId, plan_state: planStateForEvent() });
+    trackAppEvent(withOfferRid({ event_name: 'subscription_cta_clicked', tariff_key: tariffId, plan_state: planStateForEvent() }));
 
     // Смена тарифа посреди оплаченного периода: остаток прежнего не сохраняется — спрашиваем
     const access = profileData.access || {};
@@ -1576,7 +1592,7 @@ async function payForTariff(tariffId, button) {
     const label = button ? button.innerHTML : '';
     if (button) { button.disabled = true; button.innerText = tr('payment_opening'); }
     try {
-        const body = { tariff: tariffId, language: currentLang };
+        const body = withOfferRid({ tariff: tariffId, language: currentLang });
         if (term) body.months = term.months;
         const data = await api('/api/app/payment-link', { method: 'POST', body });
         // Сервер должен выставить именно выбранный срок: если сумма другая (например, сервер ещё старой версии), оплату не открываем,
