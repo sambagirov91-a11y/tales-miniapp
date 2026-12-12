@@ -33,6 +33,10 @@ window.langEN = {
     pack_total: "Total",
     pack_buy: "Buy",
     pack_cancel: "Cancel",
+    // Окно «Способ оплаты» (Payme / Click), 12.12.2026
+    pay_choose_title: "Choose a payment method",
+    pay_choose_sum: "To pay: {price}",
+    pay_choose_cancel: "Cancel",
     pack_error: "Could not open the pack payment. Please try again.",
     pack_choose: "Choose a voice-over pack",
     // The "Audio limits" tab of the plans window and the voice-over card once access has ended (02.12.2026)

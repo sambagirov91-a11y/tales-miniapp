@@ -33,6 +33,10 @@ window.langUZ = {
     pack_total: "Umumiy summa",
     pack_buy: "Sotib olish",
     pack_cancel: "Bekor qilish",
+    // Окно «Способ оплаты» (Payme / Click), 12.12.2026
+    pay_choose_title: "To'lov usulini tanlang",
+    pay_choose_sum: "To'lov: {price}",
+    pay_choose_cancel: "Bekor qilish",
     pack_error: "Paket to'lovini ochib bo'lmadi. Qayta urinib ko'ring.",
     pack_choose: "Ovozlashtirish paketini tanlang",
     // Tariflar oynasidagi «Audio limitlar» varagʻi va kirish tugaganda ovozlashtirish kartochkasi (02.12.2026)
