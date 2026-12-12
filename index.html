@@ -8,12 +8,12 @@
     <!-- Самообновление: при запуске и возврате в приложение проверяет, не вышла ли новая версия (номера ?v= ниже), и перезагружается -->
     <script src="self-update.js?v=1"></script>
     <link rel="preload" as="image" href="logo.webp" type="image/webp">
-    <link rel="stylesheet" href="style.css?v=29">
+    <link rel="stylesheet" href="style.css?v=30">
     
     <!-- Подключаем внешние файлы со словарями для 3 языков -->
-<script src="miniapp-ru.js?v=42"></script>
-<script src="miniapp-uz.js?v=42"></script>
-<script src="miniapp-en.js?v=42"></script>
+<script src="miniapp-ru.js?v=43"></script>
+<script src="miniapp-uz.js?v=43"></script>
+<script src="miniapp-en.js?v=43"></script>
 </head>
 <body>
     <!-- Иконки интерфейса «Шахерезады» (SVG-спрайт, ~11 КБ, ~2,3 КБ в сжатии): <svg class="ic"><use href="#i-имя"></use></svg>. Иконки правятся прямо здесь (viewBox 24×24, линия 1.8, цвет currentColor) -->
@@ -662,7 +662,30 @@
 
     <!-- Основной скрипт логики Mini App -->
     <!-- Алфавиты имени ребёнка: русская сказка — кириллица, узбекская и английская — латиница (копия name_script.js из репозитория Scheherazade) -->
+    <!-- ОКНО «СПОСОБ ОПЛАТЫ» (12.12.2026): тариф, озвучка, пакет, подарок — сервер присылает ссылки Payme и Click на одну сумму,
+         человек выбирает платёжную систему. Подключена одна (или сервер старый) — окно не показывается, сразу Payme. Логика — app.js → openPayment -->
+    <div id="payMethodSheet" class="tariff-sheet" role="dialog" aria-modal="true" aria-labelledby="payMethodTitle" hidden>
+        <div class="tariff-sheet__backdrop" data-pay-action="close"></div>
+        <div class="tariff-sheet__panel" tabindex="-1">
+            <div class="tariff-sheet__grab" aria-hidden="true"></div>
+            <header class="tariff-sheet__head">
+                <div class="tariff-sheet__heading">
+                    <h2 id="payMethodTitle" class="tariff-sheet__title">Выберите способ оплаты</h2>
+                    <p id="payMethodSum" class="tariff-sheet__sub"></p>
+                </div>
+                <button id="payMethodClose" class="tariff-sheet__close" type="button" data-pay-action="close" aria-label="Закрыть"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-close" xlink:href="#i-close"></use></svg></button>
+            </header>
+            <div class="pay-methods">
+                <button class="pay-method pay-method--payme" type="button" data-pay-action="pick" data-pay-provider="payme"><span class="pay-method__name">Payme</span></button>
+                <button class="pay-method pay-method--click" type="button" data-pay-action="pick" data-pay-provider="click"><span class="pay-method__name">Click</span></button>
+            </div>
+            <div class="pack-actions">
+                <button id="payMethodCancel" class="pack-cancel" type="button" data-pay-action="close">Отмена</button>
+            </div>
+        </div>
+    </div>
+
     <script src="name-script.js?v=2"></script>
-    <script src="app.js?v=55"></script>
+    <script src="app.js?v=56"></script>
 </body>
 </html>

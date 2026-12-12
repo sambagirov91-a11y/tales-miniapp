@@ -121,6 +121,66 @@ function openLink(url) {
     if (tg && tg.openLink) tg.openLink(link);
     else window.open(link, '_blank');
 }
+// ---------------------------------------------------------------------
+// СПОСОБ ОПЛАТЫ (12.12.2026): сервер в ответе на любую ссылку оплаты (тариф, озвучка, пакет, подарок) присылает
+// urls { payme, click } и providers — ссылки на одну и ту же сумму. Больше одной — окно «Выберите способ оплаты»;
+// одна (Click на сервере не подключён) или старый сервер (только url) — сразу Payme, как раньше.
+// Оплату ждём одинаково: после возврата в приложение статус перепроверяется, какая бы система ни была выбрана.
+// ---------------------------------------------------------------------
+const PAY_PROVIDERS = ['payme', 'click'];
+let payMethodState = null;   // { urls, amount } — пока окно открыто
+function paymentUrls(data) {
+    const urls = {};
+    const given = data && data.urls && typeof data.urls === 'object' ? data.urls : {};
+    PAY_PROVIDERS.forEach(p => { const u = safeUrl(given[p]); if (u) urls[p] = u; });
+    if (!urls.payme && safeUrl(data && data.url)) urls.payme = safeUrl(data.url);
+    return urls;
+}
+function openPayment(data) {
+    const urls = paymentUrls(data);
+    const list = Object.keys(urls);
+    const sheet = el('payMethodSheet');
+    if (list.length < 2 || !sheet) { openLink(urls[list[0]] || (data && data.url)); return; }
+    payMethodState = { urls, amount: Number(data.amount) || 0 };
+    renderPayMethodSheet();
+    sheet.hidden = false;
+    document.body.classList.add('sheet-open');
+    const panel = sheet.querySelector('.tariff-sheet__panel');
+    if (panel) { try { panel.focus({ preventScroll: true }); } catch (e) { /* не страшно */ } }
+    haptic('select');
+}
+function renderPayMethodSheet() {
+    if (!payMethodState) return;
+    setText('payMethodTitle', tr('pay_choose_title'));
+    setText('payMethodSum', payMethodState.amount ? tr('pay_choose_sum', { price: formatPrice(payMethodState.amount) }) : '');
+    setText('payMethodCancel', tr('pay_choose_cancel'));
+    const close = el('payMethodClose');
+    if (close) close.setAttribute('aria-label', tr('report_close'));
+    document.querySelectorAll('#payMethodSheet [data-pay-provider]').forEach(btn => {
+        btn.hidden = !payMethodState.urls[btn.getAttribute('data-pay-provider')];
+    });
+}
+function closePayMethodSheet() {
+    const sheet = el('payMethodSheet');
+    if (sheet) sheet.hidden = true;
+    payMethodState = null;
+    // Под окном может оставаться открытым другое (окно тарифов) — тогда прокрутку страницы не возвращаем
+    const otherOpen = Array.from(document.querySelectorAll('.tariff-sheet')).some(s => s.id !== 'payMethodSheet' && !s.hidden);
+    if (!otherOpen) document.body.classList.remove('sheet-open');
+}
+document.addEventListener('click', (event) => {
+    const node = event.target.closest('[data-pay-action]');
+    if (!node) return;
+    const action = node.getAttribute('data-pay-action');
+    if (action === 'close') { closePayMethodSheet(); return; }
+    if (action === 'pick' && payMethodState) {
+        const url = payMethodState.urls[node.getAttribute('data-pay-provider')];
+        closePayMethodSheet();
+        if (url) openLink(url);
+    }
+});
+document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && payMethodState) closePayMethodSheet(); });
+
 // Ссылка из настроек на языке человека. Документы (политика, оферта) загружаются в админке по языкам:
 // сервер отдаёт offer_url_ru / offer_url_uz / offer_url_en (и privacy_url_…); нет нужного языка — русский, затем старый ключ без языка.
 function configLinkUrl(key) {
@@ -764,6 +824,7 @@ function applyLanguage() {
     applyReportTexts();
     applyShareTexts();
     applyPackTexts();
+    renderPayMethodSheet();
     applyGiftTexts();
     setIconText('readerSupportBtn', 'support', tr('support_btn'));
     setText('feedbackRatingTitle', tr('feedback_rating_title'));
@@ -1327,7 +1388,7 @@ async function buyVoiceoverOffer(index, button) {
         const data = await api('/api/user/voiceover-payment-link', { method: 'POST', body });
         if (!data.url || Number(data.amount) !== offer.amount) throw new Error(tr(offer.pack ? 'pack_error' : 'error_generic'));
         awaitingVoiceoverPayment = { balanceBefore: voiceoversLeft };
-        openLink(data.url);
+        openPayment(data);
     } catch (err) {
         console.error(err);
         showAlert(err.message || tr('error_generic'));
@@ -1604,7 +1665,7 @@ async function payForTariff(tariffId, button) {
             tariff: t.current || null
         };
         awaitingPayment = true;
-        openLink(data.url);
+        openPayment(data);
     } catch (err) {
         console.error(err);
         showAlert(err.message || tr('error_generic'));
@@ -3469,7 +3530,7 @@ async function payForGift() {
         giftState.part = 'sent';
         setGiftView('gifts');
         renderGifts();
-        openLink(data.url);
+        openPayment(data);
     } catch (err) {
         console.error(err);
         giftSheetState.busy = false;
@@ -4105,7 +4166,7 @@ async function buyAudioGeneration(storyId) {
     try {
         const data = await api('/api/user/voiceover-payment-link', { method: 'POST', body: { language: currentLang } });
         awaitingVoiceoverPayment = { balanceBefore: voiceoversLeft };
-        openLink(data.url);
+        openPayment(data);
     } catch (err) {
         console.error(err);
         showAlert(err.message || tr('error_generic'));
@@ -4216,7 +4277,7 @@ async function buyVoiceoverPack() {
         if (Number(data.amount) !== pack.amount || !data.url) throw new Error(tr('pack_error'));
         awaitingVoiceoverPayment = { balanceBefore: voiceoversLeft };
         closePackSheet();
-        openLink(data.url);
+        openPayment(data);
     } catch (err) {
         console.error(err);
         showAlert(err.message || tr('error_generic'));
