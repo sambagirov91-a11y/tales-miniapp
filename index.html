@@ -8,12 +8,12 @@
     <!-- Самообновление: при запуске и возврате в приложение проверяет, не вышла ли новая версия (номера ?v= ниже), и перезагружается -->
     <script src="self-update.js?v=1"></script>
     <link rel="preload" as="image" href="logo.webp" type="image/webp">
-    <link rel="stylesheet" href="style.css?v=30">
+    <link rel="stylesheet" href="style.css?v=31">
     
     <!-- Подключаем внешние файлы со словарями для 3 языков -->
-<script src="miniapp-ru.js?v=43"></script>
-<script src="miniapp-uz.js?v=43"></script>
-<script src="miniapp-en.js?v=43"></script>
+<script src="miniapp-ru.js?v=44"></script>
+<script src="miniapp-uz.js?v=44"></script>
+<script src="miniapp-en.js?v=44"></script>
 </head>
 <body>
     <!-- Иконки интерфейса «Шахерезады» (SVG-спрайт, ~11 КБ, ~2,3 КБ в сжатии): <svg class="ic"><use href="#i-имя"></use></svg>. Иконки правятся прямо здесь (viewBox 24×24, линия 1.8, цвет currentColor) -->
@@ -686,6 +686,8 @@
     </div>
 
     <script src="name-script.js?v=2"></script>
-    <script src="app.js?v=56"></script>
+    <!-- Рекламные баннеры в слайдере: что считать показом и отправка событий (подключается до app.js) -->
+    <script src="ads.js?v=1"></script>
+    <script src="app.js?v=57"></script>
 </body>
 </html>

@@ -380,6 +380,7 @@ window.langEN = {
     footer_privacy: "Privacy Policy",
     footer_offer: "Terms of Service",
     footer_about: "About the project",
+    ad_label: "Ad",
 
     // Вкладка «Дети», экран добавления детей, «Мой профиль» (данные родителя и тариф)
     tab_kids: "Children",
