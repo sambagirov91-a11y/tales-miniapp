@@ -272,6 +272,7 @@ window.langEN = {
     reader_promo_cta: "Tap here to learn more",
     feedback_rating_title: "Did you like the tale?",
     feedback_your_rating: "Your rating:",
+    feedback_rating_change: "Tap another star to change your rating.",
     feedback_comment_title: "Your feedback",
     feedback_placeholder: "Tell us what your child liked (up to 500 characters)...",
     feedback_send: "Send feedback",

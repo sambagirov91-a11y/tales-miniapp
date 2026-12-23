@@ -1340,9 +1340,7 @@ body.light-theme .tab-item.active .tab-icon .ic { filter: none; }
 /* Звёзды оценки: заливка цветом звезды (серый / золотой) */
 .stars span { display: inline-flex; }
 .stars .ic { vertical-align: top; }
-.rating-thanks__stars { white-space: nowrap; }
-.rating-thanks__stars .ic { font-size: 18px; vertical-align: -0.2em; }
-.rating-thanks__stars .ic + .ic { margin-left: 2px; }
+.rating-hint { display: block; margin: 4px 0 10px; font-size: 13px; font-weight: 400; color: var(--text-muted); }
 /* «Поделиться» внутри текста: иконка перед подписью из data-label */
 /* Имя в выборе «Для кого сказка» и пол в форме ребёнка */
 .first-story-choice__name .ic { color: var(--gold-main); }

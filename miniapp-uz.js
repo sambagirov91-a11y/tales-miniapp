@@ -272,6 +272,7 @@ window.langUZ = {
     reader_promo_cta: "Batafsil ma'lumot uchun shu yerni bosing",
     feedback_rating_title: "Ertak sizga yoqdimi?",
     feedback_your_rating: "Bahoyingiz:",
+    feedback_rating_change: "Bahoni o'zgartirish uchun boshqa yulduzchani bosing.",
     feedback_comment_title: "Fikringiz",
     feedback_placeholder: "Farzandingizga nima yoqqanini yozing (500 belgigacha)...",
     feedback_send: "Fikrni yuborish",
