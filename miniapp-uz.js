@@ -513,7 +513,6 @@ window.langUZ = {
     games_quiz_sub: "Oxirgi ertak esingizdami? Topishmoqlarni bolangizga o'qib bering va javobini birga toping.",
     games_quiz_demo: "Oxirgi ertak esingizdami? Bir marta bepul o'ynab ko'ring.",
     games_locked: "Topishmoqlarni sinab ko'rdingiz. Tarif bilan ular sizni har kuni kutadi, yettita yulduz uchun esa ovozlashtirish sovg'a qilamiz.",
-    games_closed: "Topishmoqlar soat {from}:00 dan {to}:00 gacha ochiq. Kechqurun esa ertak vaqti.",
     games_no_tales: "Topishmoqlar birinchi ertakdan keyin paydo bo'ladi.",
     games_not_ready: "Shahrizoda bu ertakka hali topishmoq o'ylayapti. Birozdan keyin qarang.",
     games_play: "O'ynash",
@@ -533,5 +532,4 @@ window.langUZ = {
     games_finish_btn: "O'yinlarga",
     games_save_failed: "O'yinni saqlab bo'lmadi. Internetni tekshirib, qayta urinib ko'ring.",
     games_claimed: "Ovozlashtirish qo'shildi! Istalgan ertakni ochib, «Ovozlashtirish» tugmasini bosing.",
-    games_err_closed: "Topishmoqlar ertalabgacha yopildi. Ertaga keling!"
 };

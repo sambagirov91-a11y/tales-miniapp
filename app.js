@@ -223,7 +223,6 @@ const ERROR_TEXT_KEYS = {
     TERMS_REQUIRED: 'alert_accept_terms',
     TERMS_UPDATE_REQUIRED: 'termsRequiredError',
     LOCKED: 'paywall_text',
-    GAMES_CLOSED: 'games_err_closed',
     MONTH_LIMIT: 'games_prize_month',
     ALICE_CODE_NOT_FOUND: 'alice_code_not_found',
     NO_VOICEOVERS: 'audio_no_voiceovers',

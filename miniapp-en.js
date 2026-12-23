@@ -513,7 +513,6 @@ window.langEN = {
     games_quiz_sub: "Remember the latest tale? Read the riddles to your child and solve them together.",
     games_quiz_demo: "Remember the latest tale? Play once for free.",
     games_locked: "You have already tried the riddles. With a plan they are here every day, and seven stars earn a voice-over.",
-    games_closed: "Riddles are open from {from}:00 to {to}:00. Evenings are for tales.",
     games_no_tales: "Riddles will appear after the first tale.",
     games_not_ready: "Scheherazade is still making up riddles for this tale. Please check back a little later.",
     games_play: "Play",
@@ -533,5 +532,4 @@ window.langEN = {
     games_finish_btn: "Back to games",
     games_save_failed: "The game could not be saved. Check your internet connection and try again.",
     games_claimed: "Voice-over added! Open any tale and tap “Voice it”.",
-    games_err_closed: "The riddles have closed until morning. Come back tomorrow!"
 };
