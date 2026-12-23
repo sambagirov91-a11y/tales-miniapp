@@ -223,6 +223,8 @@ const ERROR_TEXT_KEYS = {
     TERMS_REQUIRED: 'alert_accept_terms',
     TERMS_UPDATE_REQUIRED: 'termsRequiredError',
     LOCKED: 'paywall_text',
+    GAMES_CLOSED: 'games_err_closed',
+    MONTH_LIMIT: 'games_prize_month',
     ALICE_CODE_NOT_FOUND: 'alice_code_not_found',
     NO_VOICEOVERS: 'audio_no_voiceovers',
     AUDIO_BUSY: 'audio_busy',
@@ -445,6 +447,7 @@ async function loadProfile() {
     renderParentCard();
     renderTariffCard();
     renderFirstStory();
+    if (typeof updateGamesTab === 'function') updateGamesTab();   // вкладка «Игры» — games.js; без него приложение работает как раньше
     loadStoryGift();
     maybeShowTermsModal();
 }
@@ -840,6 +843,7 @@ function applyLanguage() {
     renderTariffCard();
     refreshKidsFormTexts();
     renderFirstStory();
+    if (typeof renderGames === 'function') { updateGamesTab(); renderGames(); }
     renderFooterAndPromo();
     renderStoriesPromo();
 }
@@ -1303,6 +1307,7 @@ let telegramBackBound = false;
 function onTelegramBack() {
     if (tariffSheetOpen) closeTariffs();
     else if (currentStory) closeReader();
+    else if (typeof closeGame === 'function') closeGame();
 }
 function showTelegramBack() {
     try {
@@ -2516,6 +2521,7 @@ const APP_TABS = {
     home: ['tabHome', 'btnTabHome'],
     kids: ['tabKids', 'btnTabKids'],
     stories: ['tabStories', 'btnTabStories'],
+    games: ['tabGames', 'btnTabGames'],
     profile: ['tabProfile', 'btnTabProfile']
 };
 function switchAppTab(tabId) {
@@ -2524,6 +2530,7 @@ function switchAppTab(tabId) {
     document.querySelectorAll('.tab-item').forEach(node => node.classList.remove('active'));
     if (el(pageId)) el(pageId).classList.add('active');
     if (el(buttonId)) el(buttonId).classList.add('active');
+    if (tabId === 'games' && typeof loadGames === 'function') loadGames();
     if (tabId === 'stories') { loadUserStories(); if (giftState.view === 'gifts') loadGifts(); }
     window.scrollTo(0, 0);
 }

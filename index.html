@@ -8,12 +8,12 @@
     <!-- Самообновление: при запуске и возврате в приложение проверяет, не вышла ли новая версия (номера ?v= ниже), и перезагружается -->
     <script src="self-update.js?v=1"></script>
     <link rel="preload" as="image" href="logo.webp" type="image/webp">
-    <link rel="stylesheet" href="style.css?v=32">
+    <link rel="stylesheet" href="style.css?v=33">
     
     <!-- Подключаем внешние файлы со словарями для 3 языков -->
-<script src="miniapp-ru.js?v=45"></script>
-<script src="miniapp-uz.js?v=45"></script>
-<script src="miniapp-en.js?v=45"></script>
+<script src="miniapp-ru.js?v=46"></script>
+<script src="miniapp-uz.js?v=46"></script>
+<script src="miniapp-en.js?v=46"></script>
 </head>
 <body>
     <!-- Иконки интерфейса «Шахерезады» (SVG-спрайт, ~11 КБ, ~2,3 КБ в сжатии): <svg class="ic"><use href="#i-имя"></use></svg>. Иконки правятся прямо здесь (viewBox 24×24, линия 1.8, цвет currentColor) -->
@@ -263,6 +263,12 @@
             </div>
         </div>
 
+        <!-- Вкладка: ИГРЫ (23.12.2026): «Загадки Шахерезады»; содержимое рисует games.js, кнопка внизу видна, когда игры включены на сервере -->
+        <div id="tabGames" class="tab-page">
+            <h1 id="pageTitleGames" class="top-title">Игры</h1>
+            <div id="gamesContent"></div>
+        </div>
+
         <!-- Вкладка: ПРОФИЛЬ -->
         <div id="tabProfile" class="tab-page">
             <h1 id="pageTitleProfile" class="top-title">Мой профиль</h1>
@@ -311,6 +317,15 @@
             <button id="kidsFormSaveBtn" class="primary-btn" type="button" onclick="submitKidsForm()">Сохранить</button>
             <button id="kidsFormCancelBtn" class="cancel-edit" type="button" onclick="closeKidsForm()" style="display: block;">Отменить</button>
         </div>
+    </div>
+
+<!-- ЭКРАН ИГРЫ «ЗАГАДКИ» (поверх вкладок; рисует games.js) -->
+    <div id="gameScreen" class="reader-screen" style="display: none;">
+        <div class="reader-header glass-panel">
+            <button id="gameBackBtn" type="button" data-game-action="close" class="back-btn">⬅ Назад</button>
+            <span id="gameHeaderTitle" class="reader-header-title">Загадки</span>
+        </div>
+        <div id="gameContent" class="reader-content"></div>
     </div>
 
 <!-- ЭКРАН ЧИТАЛКИ (Открывается поверх всего) -->
@@ -395,6 +410,10 @@
         <div class="tab-item" id="btnTabStories" onclick="switchAppTab('stories')">
             <span class="tab-icon"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-tales" xlink:href="#i-tales"></use></svg></span>
             <span id="lblTabStories" class="tab-label">Сказки</span>
+        </div>
+        <div class="tab-item" id="btnTabGames" onclick="switchAppTab('games')" hidden>
+            <span class="tab-icon"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-star" xlink:href="#i-star"></use></svg></span>
+            <span id="lblTabGames" class="tab-label">Игры</span>
         </div>
         <div class="tab-item" id="btnTabProfile" onclick="switchAppTab('profile')">
             <span class="tab-icon"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-profile" xlink:href="#i-profile"></use></svg></span>
@@ -688,6 +707,8 @@
     <script src="name-script.js?v=2"></script>
     <!-- Рекламные баннеры в слайдере: что считать показом и отправка событий (подключается до app.js) -->
     <script src="ads.js?v=1"></script>
-    <script src="app.js?v=58"></script>
+    <!-- Вкладка «Игры»: загадки по сказке, звёзды и приз -->
+    <script src="games.js?v=1"></script>
+    <script src="app.js?v=59"></script>
 </body>
 </html>
