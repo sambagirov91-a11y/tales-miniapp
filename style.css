@@ -1192,7 +1192,7 @@ body.light-theme .home-row__icon { background: rgba(var(--gold-rgb), 0.1); borde
 .stories-promo:empty { display: none; }
 .stories-promo .footer-promo { margin-bottom: 0; }
 
-/* Узкие экраны: четыре вкладки в нижней панели — подписи ещё компактнее */
+/* Узкие экраны: четыре-пять вкладок в нижней панели — подписи ещё компактнее */
 @media (max-width: 360px) {
     .tab-label { font-size: 9px; letter-spacing: 0; }
 }
@@ -1304,7 +1304,7 @@ button.kids-form__add:disabled { opacity: 0.5; }
 .info-card__note { margin: 14px 0 16px; font-size: 14px; line-height: 1.5; color: var(--text-main); }
 .info-card > .info-row:last-child { border-bottom: none; padding-bottom: 0; }
 
-/* Четыре вкладки в нижней панели: подписи компактнее */
+/* Четыре-пять вкладок в нижней панели: подписи компактнее */
 .tab-label { font-size: 10px; letter-spacing: 0.2px; }
 
 /* ===================== Иконки интерфейса (SVG-спрайт в index.html) =====================
@@ -1486,3 +1486,62 @@ body.light-theme .gift-pick-item { background: rgba(255, 255, 255, 0.5); }
 .pay-method__name { font-size: 19px; font-weight: 800; letter-spacing: 0.2px; }
 /* Окно выбора оплаты открывается поверх окна тарифов, пакета и подарка */
 #payMethodSheet { z-index: 210; }
+
+/* ===================== Вкладка «Игры»: «Загадки Шахерезады» (23.12.2026, games.js) ===================== */
+.tab-item[hidden] { display: none; }
+.has-games .tab-label { text-transform: none; font-size: 11px; letter-spacing: 0; }
+@media (max-width: 360px) { .has-games .tab-label { font-size: 9.5px; } }
+#gameContent { padding-top: 20px; }
+.game-sky { display: block; width: 100%; max-width: 260px; margin: 0 auto; overflow: visible; }
+.game-sky line { stroke: var(--star-off); stroke-width: 1; stroke-dasharray: 3 4; }
+.game-sky line.is-lit { stroke: var(--gold-main); stroke-dasharray: none; opacity: 0.6; }
+.game-sky use { color: var(--star-off); }
+.game-sky use.is-lit { color: var(--star-on); }
+.game-sky use.is-fresh { transform-box: fill-box; transform-origin: center; animation: gameStar 0.9s ease-out; }
+@keyframes gameStar { from { transform: scale(0.2); opacity: 0; } 60% { transform: scale(1.7); opacity: 1; } to { transform: scale(1); } }
+@media (prefers-reduced-motion: reduce) { .game-sky use.is-fresh { animation: none; } }
+
+.game-prize { padding: 22px 20px 20px; text-align: center; }
+.game-prize__count { margin-top: 12px; font-size: 18px; font-weight: 700; color: var(--gold-main); }
+.game-prize__note { margin: 8px 0 0; font-size: 14px; line-height: 1.5; color: var(--text-main); }
+.game-prize__btn { margin-top: 16px; }
+.game-intro { margin: -6px 0 16px; font-size: 14px; line-height: 1.5; color: var(--text-muted); }
+.game-notice { padding: 18px 20px; margin-bottom: 16px; text-align: center; }
+.game-notice .ic { font-size: 28px; }
+.game-notice p { margin: 8px 0 0; font-size: 15px; line-height: 1.5; }
+.game-notice .primary-btn { margin-top: 16px; }
+
+.game-tale { display: flex; gap: 14px; padding: 14px; margin-bottom: 14px; }
+.game-tale__img { flex: 0 0 84px; width: 84px; height: 84px; object-fit: cover; border-radius: 12px; }
+.game-tale__body { flex: 1; min-width: 0; }
+.game-tale__title { font-size: 16px; font-weight: 650; line-height: 1.3; overflow-wrap: anywhere; }
+.game-tale__child { margin-top: 4px; font-size: 13px; color: var(--text-muted); }
+.game-tale__done { color: var(--ok); white-space: nowrap; }
+.game-tale__done .ic + span { margin-left: 4px; }
+.game-tale__note { margin: 10px 0 0; font-size: 13px; line-height: 1.45; color: var(--text-muted); }
+button.game-tale__play { width: auto; margin-top: 12px; padding: 12px 26px; font-size: 14px; }
+.game-tale__again { min-height: 40px; margin-top: 10px; padding: 0 16px; border-radius: 11px; cursor: pointer; font: inherit; font-size: 14px; font-weight: 650; color: var(--gold-main); background: transparent; border: 1px solid var(--gold-line); }
+
+.game-steps { display: flex; gap: 8px; margin-bottom: 14px; }
+.game-steps i { flex: 1; height: 5px; border-radius: 3px; background: var(--star-off); }
+.game-steps i.is-now { background: rgba(var(--gold-rgb), 0.5); }
+.game-steps i.is-done { background: var(--gold-main); }
+.game-step-text { margin: 0 0 18px; font-size: 13px; color: var(--text-muted); }
+.game-question { margin: 0 0 22px; font-size: 23px; font-weight: 700; line-height: 1.35; color: var(--text-main); overflow-wrap: anywhere; }
+.game-options { display: grid; gap: 12px; }
+.game-option {
+    min-height: 58px; padding: 14px 18px; border-radius: 14px; cursor: pointer; text-align: left; font: inherit; font-size: 17px; font-weight: 600; line-height: 1.35;
+    color: var(--text-main); background: var(--surface); border: 1px solid var(--surface-border); -webkit-tap-highlight-color: transparent; overflow-wrap: anywhere;
+}
+.game-option:active { transform: scale(0.98); }
+.game-option.is-right { border: 2px solid var(--ok); color: var(--ok); }
+.game-option.is-wrong { opacity: 0.45; text-decoration: line-through; }
+.game-feedback { margin: 20px 0 0; font-size: 16px; line-height: 1.5; color: var(--text-main); }
+.game-feedback.is-right { font-weight: 700; color: var(--ok); }
+.game-feedback .ic + span { margin-left: 6px; }
+.game-feedback + .primary-btn { margin-top: 18px; }
+
+.game-finish { padding-top: 10px; text-align: center; }
+.game-finish h1 { margin: 26px 0 10px; font-size: 25px; color: var(--gold-main); }
+.game-finish p { margin: 0 0 26px; font-size: 16px; line-height: 1.5; }
+.game-finish__icon { font-size: 64px; }
