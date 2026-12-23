@@ -843,7 +843,7 @@ function applyLanguage() {
     renderTariffCard();
     refreshKidsFormTexts();
     renderFirstStory();
-    if (typeof renderGames === 'function') renderGames();
+    if (typeof renderGames === 'function') { updateGamesTab(); renderGames(); }
     renderFooterAndPromo();
     renderStoriesPromo();
 }

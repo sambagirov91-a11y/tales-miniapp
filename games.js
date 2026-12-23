@@ -22,6 +22,7 @@ function updateGamesTab() {
     if (!button) return;
     button.hidden = !gamesAvailable();
     button.parentElement.classList.toggle('has-games', !button.hidden);   // пять вкладок: подписи компактнее
+    setText('lblTabProfile', tr(button.hidden ? 'tab_profile' : 'tab_profile_short'));
     if (button.hidden && button.classList.contains('active')) { closeGame(); switchAppTab('home'); }
 }
 

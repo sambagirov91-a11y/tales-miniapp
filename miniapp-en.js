@@ -500,6 +500,7 @@ window.langEN = {
 
     // Вкладка «Игры»: «Загадки Шахерезады» (games.js)
     tab_games: "Games",
+    tab_profile_short: "Profile",
     games_stars: "Stars: {n} of {goal}",
     games_prize_collecting: "You can light one star a day. Collect seven and get a tale voice-over as a gift.",
     games_prize_trial: "You can light one star a day. Seven stars earn a voice-over, which you can claim with any plan. Your stars will be saved.",

@@ -500,6 +500,7 @@ window.langUZ = {
 
     // Вкладка «Игры»: «Загадки Шахерезады» (games.js)
     tab_games: "O'yinlar",
+    tab_profile_short: "Profilim",
     games_stars: "Yulduzlar: {n} / {goal}",
     games_prize_collecting: "Har kuni bitta yulduz yoqish mumkin. Yettita yulduz yig'ing va ertakni ovozlashtirishni sovg'aga oling.",
     games_prize_trial: "Har kuni bitta yulduz yoqish mumkin. Yettita yulduz uchun ovozlashtirish sovg'a qilamiz, uni istalgan tarif bilan olish mumkin. Yulduzlar saqlanib qoladi.",
