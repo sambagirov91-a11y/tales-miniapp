@@ -2,7 +2,7 @@
 // ВКЛАДКА «ИГРЫ»: «Загадки Шахерезады» (23.12.2026)
 //
 // Три вопроса по последней сказке каждого ребёнка. Ошибка — подсказка и ещё попытка, проиграть нельзя.
-// Прошли — звезда (одна в день на семью), семь звёзд меняются на озвучку. Кому игра доступна, часы игры, звёзды и приз
+// Прошли — звезда (одна в день на семью), семь звёзд меняются на озвучку. Кому игра доступна, звёзды и приз
 // решает сервер (GET /api/app/games, POST …/finish, POST …/claim); здесь только показ.
 // Вкладка видна, когда сервер прислал в профиле games.available. Помощники (api, tr, icon, openTariffs…) — из app.js.
 // =====================================================================
@@ -99,8 +99,6 @@ function renderGames() {
     let notice = '';
     if (st.access === 'locked') {
         notice = `<div class="glass-panel game-notice">${icon('lock', 'ic--gold')}<p>${escapeHtml(tr('games_locked'))}</p><button type="button" class="primary-btn" data-game-action="tariffs">${escapeHtml(tr('games_choose_tariff'))}</button></div>`;
-    } else if (!st.open) {
-        notice = `<div class="glass-panel game-notice">${icon('moon', 'ic--gold')}<p>${escapeHtml(tr('games_closed', { from: st.open_hour, to: st.close_hour }))}</p></div>`;
     }
     const tales = st.tales.length ? st.tales.map((t, i) => gameTaleMarkup(t, i, st)).join('') : `<p class="empty-note">${escapeHtml(tr('games_no_tales'))}</p>`;
     box.innerHTML = `
@@ -198,7 +196,7 @@ async function saveGame() {
     } catch (err) {
         console.error('Игры, итог:', err);
         run.saveFailed = true;
-        // Время вышло или пришла новая сказка: повторять бесполезно, возвращаемся к списку
+        // Пришла новая сказка или закончился доступ: повторять бесполезно, возвращаемся к списку
         if (gameRun === run && err.status >= 400 && err.status < 500) { closeGame(); showAlert(err.message); return; }
     }
     if (gameRun === run) renderGame();
