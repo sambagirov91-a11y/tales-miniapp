@@ -3115,24 +3115,28 @@ document.addEventListener('click', (event) => {
 // =====================================================================
 // ОТЗЫВЫ
 // =====================================================================
+// Оценка: звёзды остаются на экране и после ответа — нажал не ту, нажми другую (23.12.2026).
+// Раньше первое нажатие закрывало оценку навсегда, и довольные родители оставляли случайную единицу.
+function renderRatingBlock(story) {
+    const rating = Math.min(5, Number(story.rating) || 0);
+    paintStars(rating);
+    const ratingThanks = el('rating-thanks');
+    if (!ratingThanks) return;
+    ratingThanks.style.display = rating ? 'block' : 'none';
+    if (rating) {
+        ratingThanks.innerHTML = `${escapeHtml(tr('feedback_your_rating'))} ${rating}/5`
+            + `<span class="rating-hint">${escapeHtml(tr('feedback_rating_change'))}</span>`
+            + `<button type="button" class="gift-inline" data-gift-action="open">${iconText('gift', tr('gift_btn_after_rating'))}</button>`;
+    }
+}
+function paintStars(rating) {
+    document.querySelectorAll('#stars-container span').forEach(s =>
+        s.classList.toggle('active', Number(s.getAttribute('data-value')) <= rating));
+}
 function renderFeedbackBlocks(story) {
     show('rating-block');
     show('comment-block');
-
-    const stars = el('stars-container');
-    const ratingThanks = el('rating-thanks');
-    if (story.rating) {
-        if (stars) stars.style.display = 'none';
-        if (ratingThanks) {
-            ratingThanks.style.display = 'block';
-            ratingThanks.innerHTML = `${escapeHtml(tr('feedback_your_rating'))} <span class="rating-thanks__stars">${icon('star-fill', 'ic--gold').repeat(Math.min(5, Number(story.rating) || 0))}</span>`
-                + `<br><button type="button" class="gift-inline" data-gift-action="open">${iconText('gift', tr('gift_btn_after_rating'))}</button>`;
-        }
-    } else {
-        if (stars) stars.style.display = 'flex';
-        if (ratingThanks) ratingThanks.style.display = 'none';
-        document.querySelectorAll('#stars-container span').forEach(s => s.classList.remove('active'));
-    }
+    renderRatingBlock(story);
     const input = el('story-comment');
     const button = el('submit-comment-btn');
     const commentThanks = el('comment-thanks');
@@ -3154,12 +3158,12 @@ function rememberFeedback(storyId, patch) {
         if (st && String(st.id) === String(storyId)) Object.assign(st, patch);
     });
 }
-async function sendFeedbackData(rating, comment) {
-    if (!currentStory) return false;
+async function sendFeedbackData(rating, comment, storyId = currentStory && currentStory.id) {
+    if (!storyId) return false;
     try {
         await api('/api/save-feedback', {
             method: 'POST',
-            body: { story_id: currentStory.id, rating, comment }
+            body: { story_id: storyId, rating, comment }
         });
         return true;
     } catch (err) {
@@ -3168,23 +3172,37 @@ async function sendFeedbackData(rating, comment) {
         return false;
     }
 }
-document.addEventListener('click', async (event) => {
-    const star = event.target.closest('#stars-container span');
-    if (!star || !currentStory || currentStory.rating) return;
-
-    const rating = Number(star.getAttribute('data-value'));
-    document.querySelectorAll('#stars-container span').forEach(s =>
-        s.classList.toggle('active', Number(s.getAttribute('data-value')) <= rating));
-
-    const storyId = currentStory.id;
-    rememberFeedback(storyId, { rating });
-    const ok = await sendFeedbackData(rating, null);
-    if (!ok) {
-        rememberFeedback(storyId, { rating: null });
-        document.querySelectorAll('#stars-container span').forEach(s => s.classList.remove('active'));
-        return;
+// Оценки уходят по одной: пока одна отправляется, запоминаем последнее нажатие и шлём его следом —
+// иначе при быстрой правке «1 → 5» на сервер последней могла бы прийти единица.
+const ratingQueue = new Map();   // id сказки → { saved: последняя сохранённая оценка, wanted: что выбрал родитель }
+async function saveRating(story, rating) {
+    const storyId = String(story.id);
+    const running = ratingQueue.get(storyId);
+    if (running) { running.wanted = rating; rememberRating(story, rating); return; }
+    const state = { saved: story.rating || null, wanted: rating };
+    ratingQueue.set(storyId, state);
+    rememberRating(story, rating);
+    try {
+        while (state.wanted !== state.saved) {
+            const next = state.wanted;
+            if (await sendFeedbackData(next, null, story.id)) { state.saved = next; continue; }
+            if (state.wanted === next) state.wanted = state.saved;   // не сохранилось — возвращаем прежнюю оценку
+        }
+    } finally {
+        ratingQueue.delete(storyId);
     }
-    if (currentStory && String(currentStory.id) === String(storyId)) renderFeedbackBlocks(currentStory);
+    rememberRating(story, state.saved);
+}
+function rememberRating(story, rating) {
+    story.rating = rating;
+    rememberFeedback(story.id, { rating });
+    if (currentStory && String(currentStory.id) === String(story.id)) renderRatingBlock(currentStory);
+}
+document.addEventListener('click', (event) => {
+    const star = event.target.closest('#stars-container span');
+    if (!star || !currentStory) return;
+    const rating = Number(star.getAttribute('data-value'));
+    if (rating !== currentStory.rating) saveRating(currentStory, rating);
 });
 
 window.sendComment = async function () {

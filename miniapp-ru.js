@@ -287,6 +287,7 @@ window.langRU = {
     reader_promo_cta: "Нажмите здесь, чтобы узнать подробности",
     feedback_rating_title: "Как вам сказка?",
     feedback_your_rating: "Ваша оценка:",
+    feedback_rating_change: "Чтобы изменить оценку, нажмите на другую звезду.",
     feedback_comment_title: "Ваше мнение",
     feedback_placeholder: "Напишите, что понравилось малышу (до 500 символов)...",
     feedback_send: "Отправить отзыв",
