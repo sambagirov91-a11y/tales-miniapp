@@ -380,6 +380,7 @@ window.langUZ = {
     footer_privacy: "Maxfiylik siyosati",
     footer_offer: "Ommaviy oferta",
     footer_about: "Loyiha haqida",
+    ad_label: "Reklama",
 
     // Вкладка «Дети», экран добавления детей, «Мой профиль» (данные родителя и тариф)
     tab_kids: "Bolalar",

@@ -345,6 +345,9 @@ body.light-theme #readerPromoLink { background: rgba(255, 253, 248, 0.7); }
 .slide { min-width: 100%; height: 100%; position: relative; display: flex; align-items: flex-end; overflow: hidden; transform: translateZ(0); }
 .slide-bg { position: absolute; top: 0; left: 0; width: 100%; height: 100%; object-fit: cover; z-index: 0; }
 .slide-title { position: relative; z-index: 1; background: linear-gradient(transparent, rgba(0,0,0,0.8)); color: white; width: 100%; padding: 30px 20px 16px 20px; font-weight: 600; font-size: 16px; }
+/* Рекламный баннер кампании: вся карточка — ссылка, в углу пометка «Реклама» */
+.slide--ad { text-decoration: none; color: inherit; cursor: pointer; }
+.slide-ad-mark { position: absolute; z-index: 1; top: 10px; right: 10px; padding: 3px 8px; border-radius: 8px; background: rgba(0, 0, 0, 0.55); color: #fff; font-size: 11px; font-weight: 600; line-height: 1.3; }
 
 /* Соглашения и Модалка */
 .legal-check { display: flex; align-items: flex-start; gap: 12px; margin-bottom: 24px; text-align: left; }

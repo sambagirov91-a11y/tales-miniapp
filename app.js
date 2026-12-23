@@ -321,6 +321,7 @@ async function boot() {
     }
     showScreen('loading');
     loadAppConfig();
+    if (ads) ads.load();
 
     try {
         await loadProfile();
@@ -893,16 +894,18 @@ function renderBanners() {
         window.sliderIntervalId = null;
     }
     const tracks = [];
+    const slides = slidesWithAds();
     BANNER_SLIDERS.forEach(([containerId, trackId]) => {
         const container = el(containerId);
         const track = el(trackId);
         if (!track || !container) return;
-        if (!banners.length) { container.style.display = 'none'; return; }
+        if (!slides.length) { container.style.display = 'none'; return; }
 
         container.style.display = 'block';
         track.style.transform = 'translateX(0)';
-        track.innerHTML = banners.map(b => {
+        track.innerHTML = slides.map(b => {
             const title = (currentLang === 'uz' && b.title_uz) ? b.title_uz : ((currentLang === 'en' && b.title_en) ? b.title_en : b.title);
+            if (b.campaign_id) return adSlideHtml(b, title);
             return `
                 <div class="slide">
                     <img src="${escapeHtml(safeUrl(b.image_url))}" class="slide-bg" loading="lazy" alt="">
@@ -910,9 +913,10 @@ function renderBanners() {
                 </div>`;
         }).join('');
         tracks.push(track);
+        if (ads) ads.observe(track);
     });
 
-    if (banners.length > 1 && tracks.length) {
+    if (slides.length > 1 && tracks.length) {
         window.sliderIntervalId = setInterval(() => {
             tracks.forEach(track => {
                 track.style.transition = 'transform 0.5s ease-in-out';
@@ -928,6 +932,62 @@ function renderBanners() {
         }, 5000);
     }
 }
+// ---------------------------------------------------------------------
+// РЕКЛАМА В СЛАЙДЕРЕ: баннеры рекламных кампаний стоят среди обычных по своему «порядку» (при равном — раньше).
+// Когда считать показ, что и как отправлять — ads.js. Файл не загрузился или рекламы нет — слайдер работает как раньше.
+// ---------------------------------------------------------------------
+const ads = window.MiniAppAds && initData ? window.MiniAppAds.createAds({
+    win: window,
+    platform: (tg && tg.platform) || '',
+    language: () => currentLang,
+    isActive: () => document.visibilityState === 'visible' && !(tg && tg.isActive === false),
+    // Своя отправка, не api(): ошибки рекламы не показываем и на экраны приложения не влияем
+    request: async (path, { method = 'GET', body, keepalive = false }) => {
+        const headers = { 'X-Telegram-Init-Data': initData };
+        if (body !== undefined) headers['Content-Type'] = 'application/json';
+        const res = await fetch(API_BASE + path, { method, headers, keepalive, body: body !== undefined ? JSON.stringify(body) : undefined });
+        return { ok: res.ok, status: res.status, data: await res.json().catch(() => null) };
+    },
+    onLoaded: () => renderBanners(),
+    onSpent: () => dropSpentAds()
+}) : null;
+function slidesWithAds() {
+    const own = ads ? ads.list().filter(a => safeUrl(a.image_url) && safeUrl(a.target_url)) : [];
+    return own.concat(banners).sort((a, b) => (Number(a.sort_order) || 0) - (Number(b.sort_order) || 0));
+}
+function adSlideHtml(ad, title) {
+    return `
+        <a href="#" class="slide slide--ad" data-ad-campaign="${Number(ad.campaign_id)}" aria-label="${escapeHtml(tr('ad_label') + (title ? ': ' + title : ''))}">
+            <img src="${escapeHtml(safeUrl(ad.image_url))}" class="slide-bg" alt="">
+            <span class="slide-ad-mark">${escapeHtml(tr('ad_label'))}</span>
+            ${title ? `<div class="slide-title">${escapeHtml(title)}</div>` : ''}
+        </a>`;
+}
+// Показы на сегодня закончились: убираем баннер, когда его уже не видно, чтобы слайдер не дёрнулся
+function dropSpentAds() {
+    BANNER_SLIDERS.forEach(([containerId, trackId]) => {
+        const track = el(trackId);
+        if (!track || !ads) return;
+        const onScreen = track.offsetParent !== null ? track.firstElementChild : null;
+        track.querySelectorAll('[data-ad-campaign]').forEach(node => {
+            if (node !== onScreen && ads.isSpent(Number(node.getAttribute('data-ad-campaign')))) node.remove();
+        });
+        if (!track.children.length) el(containerId).style.display = 'none';
+        if (track.children.length < 2 && window.sliderIntervalId) { clearInterval(window.sliderIntervalId); window.sliderIntervalId = null; }
+    });
+}
+document.addEventListener('click', (event) => {
+    const node = event.target.closest('[data-ad-campaign]');
+    if (!node || !ads) return;
+    event.preventDefault();
+    const url = safeUrl(ads.click(Number(node.getAttribute('data-ad-campaign'))));
+    if (!url) return;
+    // Канал, бот или пост Telegram открываем внутри Telegram, остальное — как обычные ссылки
+    if (/^https:\/\/(t|telegram)\.me\//i.test(url) && tg && tg.openTelegramLink) {
+        try { tg.openTelegramLink(url); return; } catch (e) { /* старый клиент — откроем обычной ссылкой */ }
+    }
+    openLink(url);
+});
 // =====================================================================
 // СТАТУС ПОДПИСКИ, ТАРИФЫ И ТАЙМЕР АКЦИИ
 // Цены, лимиты и дедлайн акции решает сервер — здесь только показ.
