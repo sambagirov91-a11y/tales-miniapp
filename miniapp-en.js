@@ -260,7 +260,7 @@ window.langEN = {
     tariff_change_confirm: "Switch to the “{name}” plan? It starts right away, and the remaining days of your current plan (until {date}) will not be kept.",
 
     lbl_new_stories: "New Tales (Today)",
-    empty_today: "A new fairy tale will appear today at {tale_today}!",
+    empty_today: "A new fairy tale will appear {tale_next}!",
     lbl_archive_stories: "My Tales (Archive)",
     empty_archive: "The archive is empty. Tales will appear here tomorrow.",
     paywall_text: "Access to the archive of past tales is available only in the paid plan.",
@@ -349,7 +349,7 @@ window.langEN = {
     sg_err: "Could not send the card. Please try again.",
 
     first_story_title: "Your first tale — right now",
-    first_story_text: "No need to wait for the evening: we'll send a tale right away. And at {tale_today} another one arrives, as usual.",
+    first_story_text: "No need to wait for the evening: we'll send a tale right away. Another one arrives {tale_next}, as usual.",
     first_story_btn: "Get the first tale now",
     first_story_sending: "Sending the tale...",
     share_pick_title: "Which tale to share?",
@@ -358,14 +358,14 @@ window.langEN = {
     first_story_pick_sub: "Pick your child — a tale with their name arrives right away.",
     first_story_close: "Close",
     first_story_prompt_title: "Profile added!",
-    first_story_prompt_text: "Want to get the first tale right now? No need to wait for the evening — we'll send it at once. And at {tale_today} another one arrives, as usual.",
+    first_story_prompt_text: "Want to get the first tale right now? No need to wait for the evening — we'll send it at once. Another one arrives {tale_next}, as usual.",
     first_story_prompt_later: "Later",
     first_story_done_title: "Tale sent!",
     first_story_done_text: "The tale for {name} is already in the bot chat and in the “Tales” tab. New tales arrive every evening at {tale_time}.",
     first_story_done_unsent: "The tale for {name} is ready and waiting in the “Tales” tab. We couldn't send it to the bot chat: open the bot and press /start so the evening tales arrive too.",
     first_story_read_btn: "Read now",
     first_story_need_child: "First add your child's profile — then you can get the first tale right away.",
-    first_story_err_done: "The first tale has already been sent. The next one arrives at {tale_today}.",
+    first_story_err_done: "The first tale has already been sent. The next one arrives {tale_next}.",
     first_story_err_none: "There is no suitable tale yet. An evening tale will arrive on schedule.",
     // Окно «Мы обновили документы» (повторное согласие, мягкое)
     termsModalTitle: "We've updated our documents",
@@ -418,6 +418,8 @@ window.langEN = {
     tale_time_hint: "One for the whole family",
     tale_time_tonight: "Tonight's tale comes at {time}; from tomorrow — at {next}.",   // сегодняшняя сказка ещё впереди
     tale_time_tomorrow: "The new time starts tomorrow",
+    tale_next_today: "today at {time}",   // {tale_next} — когда ближайшая сказка
+    tale_next_tomorrow: "tomorrow at {time}",
     parent_name: "Name",
     parent_age: "Age",
     parent_role: "Who you are to the child",

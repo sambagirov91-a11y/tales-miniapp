@@ -260,7 +260,7 @@ window.langUZ = {
     tariff_change_confirm: "«{name}» tarifiga o'tilsinmi? U darhol boshlanadi, joriy tarifning qolgan kunlari ({date} gacha) saqlanmaydi.",
 
     lbl_new_stories: "Yangi ertaklar (Bugun)",
-    empty_today: "Yangi ertak bugun soat {tale_today} da paydo bo'ladi!",
+    empty_today: "Yangi ertak {tale_next} paydo bo'ladi!",
     lbl_archive_stories: "Mening ertaklarim (Arxiv)",
     empty_archive: "Arxiv bo'sh. Ertaklar bu yerda ertaga paydo bo'ladi.",
     paywall_text: "O'tgan ertaklar arxiviga kirish faqat pullik tarifda mumkin.",
@@ -349,7 +349,7 @@ window.langUZ = {
     sg_err: "Kartochkani yuborib bo‘lmadi. Qayta urinib ko‘ring.",
 
     first_story_title: "Birinchi ertak — hoziroq",
-    first_story_text: "Kechgacha kutib o'tirmang: ertakni darhol yuboramiz. Soat {tale_today} da esa odatdagidek yana bittasi keladi.",
+    first_story_text: "Kechgacha kutib o'tirmang: ertakni darhol yuboramiz. Yana bittasi esa odatdagidek {tale_next} keladi.",
     first_story_btn: "Birinchi ertakni hozir olish",
     first_story_sending: "Ertak yuborilmoqda...",
     share_pick_title: "Qaysi ertakni ulashamiz?",
@@ -358,14 +358,14 @@ window.langUZ = {
     first_story_pick_sub: "Farzandingizni tanlang — uning ismi bilan ertak darhol keladi.",
     first_story_close: "Yopish",
     first_story_prompt_title: "Profil qo'shildi!",
-    first_story_prompt_text: "Birinchi ertakni hoziroq olishni xohlaysizmi? Kechgacha kutmang — uni darhol yuboramiz. Soat {tale_today} da esa odatdagidek yana bittasi keladi.",
+    first_story_prompt_text: "Birinchi ertakni hoziroq olishni xohlaysizmi? Kechgacha kutmang — uni darhol yuboramiz. Yana bittasi esa odatdagidek {tale_next} keladi.",
     first_story_prompt_later: "Keyinroq",
     first_story_done_title: "Ertak yuborildi!",
     first_story_done_text: "{name} uchun ertak bot chatida va «Ertaklar» bo'limida. Keyingi ertaklar har oqshom soat {tale_time} da keladi.",
     first_story_done_unsent: "{name} uchun ertak tayyor va «Ertaklar» bo'limida turibdi. Bot chatiga yuborib bo'lmadi: botni oching va /start ni bosing, shunda kechki ertaklar ham keladi.",
     first_story_read_btn: "Hozir o'qish",
     first_story_need_child: "Avval farzandingiz profilini qo'shing — shundan keyin birinchi ertakni darhol olishingiz mumkin.",
-    first_story_err_done: "Birinchi ertak allaqachon yuborilgan. Keyingisi soat {tale_today} da keladi.",
+    first_story_err_done: "Birinchi ertak allaqachon yuborilgan. Keyingisi {tale_next} keladi.",
     first_story_err_none: "Hozircha mos ertak yo'q. Kechqurun ertak jadval bo'yicha keladi.",
     // Окно «Мы обновили документы» (повторное согласие, мягкое)
     termsModalTitle: "Hujjatlarni yangiladik",
@@ -418,6 +418,8 @@ window.langUZ = {
     tale_time_hint: "Butun oila uchun bitta",
     tale_time_tonight: "Bugun ertak soat {time} da keladi, ertadan boshlab esa — soat {next} da.",   // сегодняшняя сказка ещё впереди
     tale_time_tomorrow: "Yangi vaqt ertadan boshlab",
+    tale_next_today: "bugun soat {time} da",   // {tale_next} — когда ближайшая сказка
+    tale_next_tomorrow: "ertaga soat {time} da",
     parent_name: "Ism",
     parent_age: "Yosh",
     parent_role: "Bola uchun kimsiz",

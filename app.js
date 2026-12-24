@@ -52,13 +52,18 @@ function detectInitialLang() {
 // Перевод с подстановкой: tr('tariff_extra_voiceover', { price: '14 500 сум' })
 // Во сколько приходит вечерняя сказка: выбор родителя; сервер не прислал — 21:00
 function taleTime() { return (profileData && profileData.user && profileData.user.tale_time) || '21:00'; }
+// Ближайшая сказка словами: «сегодня в 21:00», а после сегодняшнего времени — «завтра в 20:30» (часы — по Ташкенту, UTC+5)
+function taleNext() {
+    const now = new Date(Date.now() + 5 * 3600 * 1000).toISOString().slice(11, 16);
+    return now < taleTimeToday() ? tr('tale_next_today', { time: taleTimeToday() }) : tr('tale_next_tomorrow', { time: taleTime() });
+}
 // Сегодня может быть другое время: выбор поменяли вечером, и новое действует с завтра
 function taleTimeToday() { return (profileData && profileData.user && profileData.user.tale_time_today) || taleTime(); }
 function tr(key, vars) {
     const dict = i18n_app[currentLang] || {};
     let text = dict[key] !== undefined ? dict[key] : (i18n_app.ru[key] !== undefined ? i18n_app.ru[key] : '');
-    // Время вечерней сказки семьи (его выбирают в профиле): {tale_time} — обычное, {tale_today} — сегодняшнее
-    if (text.indexOf('{tale_') !== -1) text = text.split('{tale_time}').join(taleTime()).split('{tale_today}').join(taleTimeToday());
+    // Время вечерней сказки семьи (его выбирают в профиле): {tale_time} — обычное, {tale_next} — когда ближайшая сказка
+    if (text.indexOf('{tale_') !== -1) text = text.split('{tale_time}').join(taleTime()).split('{tale_next}').join(taleNext());
     if (vars) {
         Object.keys(vars).forEach(name => { text = text.split('{' + name + '}').join(vars[name]); });
     }
