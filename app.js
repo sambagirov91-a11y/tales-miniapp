@@ -52,10 +52,27 @@ function detectInitialLang() {
 // Перевод с подстановкой: tr('tariff_extra_voiceover', { price: '14 500 сум' })
 // Во сколько приходит вечерняя сказка: выбор родителя; сервер не прислал — 21:00
 function taleTime() { return (profileData && profileData.user && profileData.user.tale_time) || '21:00'; }
-// Ближайшая сказка словами: «сегодня в 21:00», а после сегодняшнего времени — «завтра в 20:30» (часы — по Ташкенту, UTC+5)
+// Ближайшая сказка словами: «сегодня в 21:00», «завтра в 20:30», «совсем скоро» (время прошло, а сказка ещё в пути).
+// Пусто — сказка не придёт: доступа нет или он кончится раньше неё. Когда ждать, считает сервер (next_tale_at); часы — по Ташкенту.
+const TASHKENT_MS = 5 * 3600 * 1000;
+const TALE_LATE_MS = 80 * 60 * 1000;
 function taleNext() {
-    const now = new Date(Date.now() + 5 * 3600 * 1000).toISOString().slice(11, 16);
-    return now < taleTimeToday() ? tr('tale_next_today', { time: taleTimeToday() }) : tr('tale_next_tomorrow', { time: taleTime() });
+    const now = Date.now();
+    const at = profileData ? profileData.next_tale_at : undefined;
+    if (at === null) return '';
+    if (at === undefined) {   // сервер ещё не присылает — по времени из профиля
+        const clock = new Date(now + TASHKENT_MS).toISOString().slice(11, 16);
+        return clock < taleTimeToday() ? tr('tale_next_today', { time: taleTimeToday() }) : tr('tale_next_tomorrow', { time: taleTime() });
+    }
+    const ms = Date.parse(at);
+    if (ms <= now && now - ms < TALE_LATE_MS) return tr('tale_next_soon');
+    if (ms <= now) return tr('tale_next_tomorrow', { time: taleTime() });
+    const local = (t) => new Date(t + TASHKENT_MS).toISOString();
+    return tr(local(ms).slice(0, 10) === local(now).slice(0, 10) ? 'tale_next_today' : 'tale_next_tomorrow', { time: local(ms).slice(11, 16) });
+}
+// Текст и следом — когда ждать следующую сказку; ждать нечего — только текст
+function withTaleNext(key, lineKey = 'tale_next_line') {
+    return tr(key) + (taleNext() ? ' ' + tr(lineKey) : '');
 }
 // Сегодня может быть другое время: выбор поменяли вечером, и новое действует с завтра
 function taleTimeToday() { return (profileData && profileData.user && profileData.user.tale_time_today) || taleTime(); }
@@ -798,6 +815,7 @@ async function changeTaleTime(time, { quiet = false } = {}) {
         const saved = await api('/api/app/tale-time', { method: 'POST', body: { time } });
         profileData.user.tale_time = saved.tale_time;
         profileData.user.tale_time_today = saved.tale_time_today;
+        profileData.next_tale_at = saved.next_tale_at;
         applyLanguage();       // время стоит и в других текстах: главная, тарифы, первая сказка
         renderStoriesList();
         if (saved.from_tomorrow && !quiet) showAlert(tr(saved.tonight ? 'tale_time_tonight' : 'tale_time_tomorrow', { time: saved.tonight, next: saved.tale_time }));
@@ -2354,7 +2372,7 @@ function firstStoryMarkup(state) {
     return `
         <div class="first-story" data-first-story-state="${state}">
             <div class="first-story__head"><span class="first-story__icon" aria-hidden="true">${icon('moon', 'ic--gold')}</span><span class="first-story__title">${escapeHtml(tr('first_story_title'))}</span></div>
-            <p class="first-story__text">${escapeHtml(tr('first_story_text'))}</p>
+            <p class="first-story__text">${escapeHtml(withTaleNext('first_story_text'))}</p>
             <button type="button" class="first-story__btn" data-first-story-action="start"${busy ? ' disabled aria-busy="true"' : ''}>${busy ? '<span class="first-story__spin" aria-hidden="true"></span>' + escapeHtml(tr('first_story_sending')) : escapeHtml(tr('first_story_btn'))}</button>
         </div>`;
 }
@@ -2461,7 +2479,8 @@ function offerFirstStoryAfterFirstChild() {
 }
 function renderFirstStoryPrompt() {
     setText('firstStoryPromptTitle', tr(allChildren.length > 1 ? 'first_story_prompt_title_many' : 'first_story_prompt_title'));
-    setText('firstStoryPromptText', tr(firstStoryPromptTale ? 'first_story_prompt_text' : 'tale_time_pick_only'));
+    setText('firstStoryPromptText', firstStoryPromptTale ? withTaleNext('first_story_prompt_text')
+        : (taleNext() ? withTaleNext('tale_time_pick_only', 'tale_next_first') : tr('tale_time_pick_none')));
     setText('firstStoryPromptGo', tr('first_story_btn'));
     setText('firstStoryPromptLater', tr('first_story_prompt_later'));
     setText('firstStoryPromptDone', tr('tale_time_pick_done'));
@@ -2624,12 +2643,16 @@ function openChildrenIfEmpty() {
 // =====================================================================
 // СКАЗКИ И АРХИВ (закрытые сказки сервер отдаёт без текста)
 // =====================================================================
+function applyStories(data) {
+    userStories = data.stories || [];
+    if (profileData && data.next_tale_at !== undefined) profileData.next_tale_at = data.next_tale_at;
+    renderStoriesList();
+}
 async function loadUserStories() {
     if (!userExists) return;
     try {
         const data = await api('/api/app/stories');
-        userStories = data.stories || [];
-        renderStoriesList();
+        applyStories(data);
     } catch (err) {
         console.error('Ошибка загрузки сказок:', err);
     }
@@ -2646,7 +2669,7 @@ function renderStoriesList() {
 
     todayContainer.innerHTML = today.length
         ? today.map(createStoryCard).join('')
-        : `<p class="empty-note">${escapeHtml(tr('empty_today'))}</p>`;
+        : `<p class="empty-note">${escapeHtml(tr(!allChildren.length ? 'empty_today_nokids' : taleNext() ? 'empty_today' : 'empty_today_none'))}</p>`;
 
     if (!archive.length) {
         archiveContainer.innerHTML = `<p class="empty-note">${escapeHtml(tr('empty_archive'))}</p>`;
@@ -3029,8 +3052,7 @@ async function openSharePickSheet(storyIds) {
     if (!sheet) return;
     try {
         const data = await api('/api/app/stories');
-        userStories = data.stories || [];
-        renderStoriesList();
+        applyStories(data);
     } catch (err) {
         console.error('Чьей сказкой поделиться: сказки не загрузились:', err);
     }
