@@ -8,12 +8,12 @@
     <!-- Самообновление: при запуске и возврате в приложение проверяет, не вышла ли новая версия (номера ?v= ниже), и перезагружается -->
     <script src="self-update.js?v=1"></script>
     <link rel="preload" as="image" href="logo.webp" type="image/webp">
-    <link rel="stylesheet" href="style.css?v=33">
+    <link rel="stylesheet" href="style.css?v=34">
     
     <!-- Подключаем внешние файлы со словарями для 3 языков -->
-<script src="miniapp-ru.js?v=47"></script>
-<script src="miniapp-uz.js?v=47"></script>
-<script src="miniapp-en.js?v=47"></script>
+<script src="miniapp-ru.js?v=48"></script>
+<script src="miniapp-uz.js?v=48"></script>
+<script src="miniapp-en.js?v=48"></script>
 </head>
 <body>
     <!-- Иконки интерфейса «Шахерезады» (SVG-спрайт, ~11 КБ, ~2,3 КБ в сжатии): <svg class="ic"><use href="#i-имя"></use></svg>. Иконки правятся прямо здесь (viewBox 24×24, линия 1.8, цвет currentColor) -->
@@ -210,7 +210,7 @@
             <!-- Новые сказки -->
             <h2 id="lblNewStories" class="section-title" style="margin-top: 0;"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-sparkles" xlink:href="#i-sparkles"></use></svg><span>Новые сказки!</span></h2>
             <div id="todayStoriesList" class="stories-list">
-                <p id="emptyToday" style="color: #a0a0a0; font-size: 14px; text-align: center; padding: 10px;">Новая сказка появится в 21:00!</p>
+                <p id="emptyToday" style="color: #a0a0a0; font-size: 14px; text-align: center; padding: 10px;">Новая сказка появится вечером!</p>
             </div>
 
             <!-- Архив сказок -->
@@ -284,9 +284,14 @@
             <!-- Настройки (Язык и Тема) -->
             <h2 id="lblSettingsCard" class="section-title"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-settings" xlink:href="#i-settings"></use></svg><span>Настройки</span></h2>
             <div class="settings-card glass-panel">
-                <div class="settings-row">
+                <!-- Во сколько приходит вечерняя сказка (app.js → renderTaleTime); скрыта, пока сервер не прислал список времён -->
+                <div class="settings-row" id="taleTimeRow" style="display: none;">
+                    <label class="settings-row__label" for="taleTimeSelector"><span id="lblTaleTime">Время сказки</span><small id="taleTimeHint"></small></label>
+                    <select id="taleTimeSelector" class="settings-select" onchange="changeTaleTime(this.value)"></select>
+                </div>
+                <div class="settings-row border-top">
                     <span id="lblAppLang">Язык приложения</span>
-                    <select id="appLangSelector" onchange="changeAppLanguage(this.value)">
+                    <select id="appLangSelector" class="settings-select" onchange="changeAppLanguage(this.value)">
                         <option value="ru">🇷🇺 RU</option>
                         <option value="uz">🇺🇿 UZ</option>
                         <option value="en">🇬🇧 EN</option>
@@ -709,6 +714,6 @@
     <script src="ads.js?v=1"></script>
     <!-- Вкладка «Игры»: загадки по сказке, звёзды и приз -->
     <script src="games.js?v=2"></script>
-    <script src="app.js?v=60"></script>
+    <script src="app.js?v=61"></script>
 </body>
 </html>

@@ -50,9 +50,15 @@ function detectInitialLang() {
     return 'ru';
 }
 // Перевод с подстановкой: tr('tariff_extra_voiceover', { price: '14 500 сум' })
+// Во сколько приходит вечерняя сказка: выбор родителя; сервер не прислал — 21:00
+function taleTime() { return (profileData && profileData.user && profileData.user.tale_time) || '21:00'; }
+// Сегодня может быть другое время: выбор поменяли вечером, и новое действует с завтра
+function taleTimeToday() { return (profileData && profileData.user && profileData.user.tale_time_today) || taleTime(); }
 function tr(key, vars) {
     const dict = i18n_app[currentLang] || {};
     let text = dict[key] !== undefined ? dict[key] : (i18n_app.ru[key] !== undefined ? i18n_app.ru[key] : '');
+    // Время вечерней сказки семьи (его выбирают в профиле): {tale_time} — обычное, {tale_today} — сегодняшнее
+    if (text.indexOf('{tale_') !== -1) text = text.split('{tale_time}').join(taleTime()).split('{tale_today}').join(taleTimeToday());
     if (vars) {
         Object.keys(vars).forEach(name => { text = text.split('{' + name + '}').join(vars[name]); });
     }
@@ -763,6 +769,38 @@ async function changeAppLanguage(newLang) {
         showAlert(err.message || tr('error_generic'));
     }
 }
+// Строка «Время сказки» в настройках профиля: 20:00–22:00, одно время на всю семью (сервер — tale_time.js)
+function renderTaleTime() {
+    const row = el('taleTimeRow');
+    const select = el('taleTimeSelector');
+    if (!row || !select) return;
+    const times = (profileData && profileData.tale_times) || [];
+    const shown = times.length > 0 && !!(profileData.user && profileData.user.tale_time);
+    row.style.display = shown ? '' : 'none';
+    if (!shown) return;
+    setText('lblTaleTime', tr('lbl_tale_time'));
+    select.innerHTML = times.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('');
+    select.value = taleTime();
+    setText('taleTimeHint', tr(taleTimeToday() !== taleTime() ? 'tale_time_tomorrow' : 'tale_time_hint'));
+}
+async function changeTaleTime(time) {
+    const select = el('taleTimeSelector');
+    if (select) select.disabled = true;
+    try {
+        const saved = await api('/api/app/tale-time', { method: 'POST', body: { time } });
+        profileData.user.tale_time = saved.tale_time;
+        profileData.user.tale_time_today = saved.tale_time_today;
+        applyLanguage();       // время стоит и в других текстах: главная, тарифы, первая сказка
+        renderStoriesList();
+        if (saved.from_tomorrow) showAlert(tr(saved.tonight ? 'tale_time_tonight' : 'tale_time_tomorrow', { time: saved.tonight, next: saved.tale_time }));
+    } catch (err) {
+        console.error('Не удалось сохранить время сказки:', err);
+        showAlert(err.message || tr('error_generic'));
+        renderTaleTime();      // вернуть прежнее время в списке
+    } finally {
+        if (select) select.disabled = false;
+    }
+}
 function applyLanguage() {
     document.documentElement.lang = currentLang;
 
@@ -786,6 +824,7 @@ function applyLanguage() {
     setIconText('kidsFormBackBtn', 'back', tr('tariff_back'));
     setText('kidsFormCancelBtn', tr('btn_cancel'));
 
+    renderTaleTime();
     setText('lblAppLang', tr('lbl_app_lang'));
     setText('lblAppTheme', tr('lbl_app_theme'));
     updateThemeButton();
@@ -2280,7 +2319,7 @@ function renderTariffCard() {
 // Карточка с кнопкой «Получить первую сказку сейчас» — на «Главной» и во вкладке «Дети».
 // Один ребёнок в профиле — сказка уходит сразу; несколько — спрашиваем «Для кого прислать сказку?».
 // Нет детей — отправляем добавлять профиль. Показываем, пока сервер говорит first_story.available.
-// Вечерняя сказка в 21:00 приходит как обычно.
+// Вечерняя сказка приходит как обычно, в своё время.
 // =====================================================================
 let firstStoryBusy = false;
 let firstStoryResult = null;     // { storyId, childName, childNameGen, sent } — после успешной отправки

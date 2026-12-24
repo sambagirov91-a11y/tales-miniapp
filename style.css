@@ -143,7 +143,11 @@ input[type="text"], input[type="number"], select {
 }
 body.light-theme input[type="text"], body.light-theme input[type="number"], body.light-theme select { background-color: rgba(255,255,255,0.4); }
 input:focus, select:focus { border-color: var(--gold-main); box-shadow: 0 0 12px rgba(var(--gold-rgb), 0.2); }
-#appLangSelector { width: auto; padding: 10px 14px; margin: 0; font-size: 15px; font-weight: 600; border-radius: 10px; }
+#taleTimeRow[style*="none"] + .settings-row { border-top: 0; }
+.settings-row { gap: 14px; }
+.settings-row__label { margin: 0; font-size: inherit; font-weight: inherit; color: inherit; text-align: left; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.settings-row__label small { font-size: 13px; font-weight: 400; line-height: 1.35; opacity: 0.7; }
+.settings-select { flex: none; width: auto; padding: 10px 14px; margin: 0; font-size: 15px; font-weight: 600; border-radius: 10px; }
 
 /* Карточки детей */
 .child-card { padding: 18px 20px; margin-bottom: 16px; display: flex; justify-content: space-between; align-items: center; }
