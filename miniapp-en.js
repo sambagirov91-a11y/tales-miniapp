@@ -427,7 +427,7 @@ window.langEN = {
     tale_next_line: "The next one arrives {tale_next}, and then every evening.",
     tale_next_first: "The next one arrives {tale_next}.",
     tale_time_pick_none: "Once you choose a plan, a new tale will arrive every evening at this time.",
-    tale_time_pick_title: "When should the evening tale arrive?",   // окно после добавления первого ребёнка
+    tale_time_pick_title: "What time would you like to receive evening tales?",   // окно после добавления первого ребёнка
     tale_time_pick_note: "You can change it later in “My profile”",
     tale_time_pick_only: "We'll send a new tale every evening.",
     tale_time_pick_done: "Done",

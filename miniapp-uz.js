@@ -427,7 +427,7 @@ window.langUZ = {
     tale_next_line: "Keyingisi {tale_next} keladi, undan keyin esa har oqshom.",
     tale_next_first: "Eng yaqini {tale_next} keladi.",
     tale_time_pick_none: "Tarifni tanlaganingizdan so'ng yangi ertak har oqshom shu vaqtda keladi.",
-    tale_time_pick_title: "Kechki ertakni qachon yuboraylik?",   // окно после добавления первого ребёнка
+    tale_time_pick_title: "Kechki ertaklarni soat nechada olishni xohlaysiz?",   // окно после добавления первого ребёнка
     tale_time_pick_note: "Keyin «Mening profilim» bo'limida o'zgartirish mumkin",
     tale_time_pick_only: "Har oqshom yangi ertak yuboramiz.",
     tale_time_pick_done: "Tayyor",
