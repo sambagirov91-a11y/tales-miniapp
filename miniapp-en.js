@@ -431,6 +431,7 @@ window.langEN = {
     tale_time_pick_note: "You can change it later in “My profile”",
     tale_time_pick_only: "We'll send a new tale every evening.",
     tale_time_pick_done: "Done",
+    tale_time_sheet_next: "The next tale arrives {tale_next}.",   // окно «Время сказки» в настройках
     parent_name: "Name",
     parent_age: "Age",
     parent_role: "Who you are to the child",

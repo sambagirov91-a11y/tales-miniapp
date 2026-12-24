@@ -431,6 +431,7 @@ window.langUZ = {
     tale_time_pick_note: "Keyin «Mening profilim» bo'limida o'zgartirish mumkin",
     tale_time_pick_only: "Har oqshom yangi ertak yuboramiz.",
     tale_time_pick_done: "Tayyor",
+    tale_time_sheet_next: "Eng yaqin ertak {tale_next} keladi.",   // окно «Время сказки» в настройках
     parent_name: "Ism",
     parent_age: "Yosh",
     parent_role: "Bola uchun kimsiz",

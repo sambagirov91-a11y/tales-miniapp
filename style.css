@@ -112,13 +112,18 @@ body::after { bottom: -10%; right: -20%; width: 300px; height: 300px; background
 
 /* Нижняя панель (Tab Bar) */
 .bottom-tab-bar {
-    position: fixed; bottom: 0; left: 0; width: 100%; display: flex; justify-content: space-around; 
-    padding: 12px 0; padding-bottom: calc(12px + env(safe-area-inset-bottom)); 
+    /* Отступы (24.12.2026): снизу — безопасная зона телефона минус воздух под подписью, но не меньше --bar-bottom;
+       с боков --bar-side, на широком экране вкладки держатся вместе посередине */
+    --bar-side: 6px; --bar-bottom: 6px;
+    position: fixed; bottom: 0; left: 0; width: 100%; box-sizing: border-box; display: flex; justify-content: center;
+    padding: 6px max(var(--bar-side), calc((100% - 480px) / 2)) max(var(--bar-bottom), calc(var(--safe-bottom) - 16px));
     border-radius: 24px 24px 0 0; z-index: 50;
     background: var(--tabbar-bg);
 }
 
-.tab-item { display: flex; flex-direction: column; align-items: center; gap: 6px; color: var(--text-muted); cursor: pointer; transition: all 0.3s ease; flex: 1 1 0; min-width: 0; padding: 4px 0; }
+.ios-round .bottom-tab-bar { --bar-side: 18px; --bar-bottom: 17px; }   /* скруглённые углы iPhone и полоска «Домой» */
+
+.tab-item { display: flex; flex-direction: column; align-items: center; gap: 3px; color: var(--text-muted); cursor: pointer; transition: all 0.3s ease; flex: 1 1 0; min-width: 0; min-height: 44px; box-sizing: border-box; padding: 3px 0 2px; }
 .tab-item.active { color: var(--gold-main); }
 .tab-icon { font-size: 22px; transition: transform 0.3s ease; }
 .tab-item.active .tab-icon { transform: translateY(-2px) scale(1.1); }
@@ -147,6 +152,7 @@ input:focus, select:focus { border-color: var(--gold-main); box-shadow: 0 0 12px
 .settings-row { gap: 14px; }
 .settings-row__label { margin: 0; font-size: inherit; font-weight: inherit; color: inherit; text-align: left; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .settings-row__label small { font-size: 13px; font-weight: 400; line-height: 1.35; opacity: 0.7; }
+.tale-time-btn { flex: none; display: inline-flex; align-items: center; font-family: inherit; font-variant-numeric: tabular-nums; }
 .settings-select { flex: none; width: auto; padding: 10px 14px; margin: 0; font-size: 15px; font-weight: 600; border-radius: 10px; }
 
 /* Карточки детей */
@@ -1240,6 +1246,8 @@ body.light-theme .first-story { border-color: rgba(124, 58, 237, 0.4); box-shado
 body.light-theme .time-pick__btn:not([aria-checked="true"]) { background: rgba(255, 255, 255, 0.6); }
 .time-pick__btn[aria-checked="true"] { background: var(--gold-grad); border-color: transparent; color: var(--on-gold); }
 .time-pick__btn[disabled] { cursor: default; opacity: 0.75; }
+#taleTimeSheet .time-pick__btn { min-height: 52px; font-size: 16px; }
+#taleTimeSheet .time-pick__note { font-size: 14px; line-height: 1.45; min-height: 41px; }   /* две строки: окно не прыгает, когда текст меняется */
 .time-pick__note { margin: 8px 0 0; font-size: 13px; color: var(--text-muted); }
 /* Окно-подсказка после добавления первого ребёнка: главная кнопка — как в карточке, «Позже» — тихая ссылка под ней */
 .first-story-prompt__later {
@@ -1338,7 +1346,7 @@ body.light-theme .ic--glow { filter: none; }
 .section-title .ic + span, .status-badge .ic + span { margin-left: 0; }
 .status-badge .ic { font-size: 16px; }
 /* Нижнее меню */
-.tab-icon { display: inline-flex; font-size: 25px; line-height: 1; }
+.tab-icon { display: inline-flex; font-size: 23px; line-height: 1; }
 .tab-item.active .tab-icon .ic { filter: drop-shadow(0 0 6px rgba(var(--gold-rgb), 0.45)); }
 body.light-theme .tab-item.active .tab-icon .ic { filter: none; }
 /* Крупные иконки состояний и замок пейволла — золотые */
