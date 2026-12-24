@@ -374,6 +374,7 @@ window.langRU = {
     first_story_pick_sub: "Выберите малыша — сказка с его именем придёт сразу.",
     first_story_close: "Закрыть",
     first_story_prompt_title: "Профиль добавлен!",
+    first_story_prompt_title_many: "Профили добавлены!",
     first_story_prompt_text: "Хотите получить первую сказку прямо сейчас? Не ждите вечера — пришлём её сразу. А {tale_next} придёт ещё одна, как обычно.",
     first_story_prompt_later: "Позже",
     first_story_done_title: "Сказка отправлена!",
@@ -437,6 +438,10 @@ window.langRU = {
     tale_time_tomorrow: "Новое время — с завтрашнего дня",
     tale_next_today: "сегодня в {time}",   // {tale_next} — когда ближайшая сказка
     tale_next_tomorrow: "завтра в {time}",
+    tale_time_pick_title: "Когда присылать вечернюю сказку?",   // окно после добавления первого ребёнка
+    tale_time_pick_note: "Поменять можно в «Моём профиле»",
+    tale_time_pick_only: "Каждый вечер будем присылать новую сказку. Ближайшая придёт {tale_next}.",
+    tale_time_pick_done: "Готово",
     parent_name: "Имя",
     parent_age: "Возраст",
     parent_role: "Кто вы для ребёнка",

@@ -358,6 +358,7 @@ window.langUZ = {
     first_story_pick_sub: "Farzandingizni tanlang — uning ismi bilan ertak darhol keladi.",
     first_story_close: "Yopish",
     first_story_prompt_title: "Profil qo'shildi!",
+    first_story_prompt_title_many: "Profillar qo'shildi!",
     first_story_prompt_text: "Birinchi ertakni hoziroq olishni xohlaysizmi? Kechgacha kutmang — uni darhol yuboramiz. Yana bittasi esa odatdagidek {tale_next} keladi.",
     first_story_prompt_later: "Keyinroq",
     first_story_done_title: "Ertak yuborildi!",
@@ -420,6 +421,10 @@ window.langUZ = {
     tale_time_tomorrow: "Yangi vaqt ertadan boshlab",
     tale_next_today: "bugun soat {time} da",   // {tale_next} — когда ближайшая сказка
     tale_next_tomorrow: "ertaga soat {time} da",
+    tale_time_pick_title: "Kechki ertakni qachon yuboraylik?",   // окно после добавления первого ребёнка
+    tale_time_pick_note: "Keyin «Mening profilim» bo'limida o'zgartirish mumkin",
+    tale_time_pick_only: "Har oqshom yangi ertak yuboramiz. Eng yaqini {tale_next} keladi.",
+    tale_time_pick_done: "Tayyor",
     parent_name: "Ism",
     parent_age: "Yosh",
     parent_role: "Bola uchun kimsiz",

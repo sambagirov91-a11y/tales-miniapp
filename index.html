@@ -679,8 +679,14 @@
                 </div>
                 <button id="firstStoryPromptClose" class="tariff-sheet__close" type="button" data-first-story-action="prompt-later" aria-label="Закрыть"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-close" xlink:href="#i-close"></use></svg></button>
             </header>
+            <div id="taleTimePick" class="time-pick" hidden>
+                <p id="taleTimePickTitle" class="time-pick__title"></p>
+                <div id="taleTimePickList" class="time-pick__list" role="radiogroup" aria-labelledby="taleTimePickTitle"></div>
+                <p id="taleTimePickNote" class="time-pick__note" aria-live="polite"></p>
+            </div>
             <button id="firstStoryPromptGo" class="first-story__btn" type="button" data-first-story-action="prompt-go">Получить первую сказку сейчас</button>
             <button id="firstStoryPromptLater" class="first-story-prompt__later" type="button" data-first-story-action="prompt-later">Позже</button>
+            <button id="firstStoryPromptDone" class="first-story__btn" type="button" data-first-story-action="prompt-later" hidden>Готово</button>
         </div>
     </div>
 

@@ -1226,8 +1226,21 @@ body.light-theme .first-story { border-color: rgba(124, 58, 237, 0.4); box-shado
     font-size: 14px; font-weight: 800; letter-spacing: 0.4px; text-transform: uppercase;
     box-shadow: 0 4px 15px rgba(var(--gold-rgb), 0.3); transition: transform 0.2s, opacity 0.2s;
 }
+#firstStoryPrompt [hidden] { display: none; }   /* у кнопок свой display — без этого скрытая осталась бы на экране */
 .first-story__btn:active { transform: scale(0.98); }
 .first-story__btn[disabled] { opacity: 0.75; cursor: default; transform: none; }
+/* Выбор времени вечерней сказки в окне после добавления первого ребёнка: пять времён в ряд */
+.time-pick { margin: 0 0 16px; }
+.time-pick__title { margin: 0 0 10px; font-size: 15px; font-weight: 700; color: var(--text-main); }
+.time-pick__list { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.time-pick__btn {
+    min-height: 44px; padding: 0; border: 1px solid var(--glass-border); border-radius: 12px; cursor: pointer;
+    background: rgba(0, 0, 0, 0.2); color: var(--text-main); font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums;
+}
+body.light-theme .time-pick__btn:not([aria-checked="true"]) { background: rgba(255, 255, 255, 0.6); }
+.time-pick__btn[aria-checked="true"] { background: var(--gold-grad); border-color: transparent; color: var(--on-gold); }
+.time-pick__btn[disabled] { cursor: default; opacity: 0.75; }
+.time-pick__note { margin: 8px 0 0; font-size: 13px; color: var(--text-muted); }
 /* Окно-подсказка после добавления первого ребёнка: главная кнопка — как в карточке, «Позже» — тихая ссылка под ней */
 .first-story-prompt__later {
     display: block; width: 100%; box-sizing: border-box; margin-top: 8px; padding: 12px 14px;

@@ -774,21 +774,24 @@ async function changeAppLanguage(newLang) {
         showAlert(err.message || tr('error_generic'));
     }
 }
+// Из каких времён можно выбрать; сервер выбора не поддерживает — пусто
+function taleTimes() {
+    return (profileData && profileData.user && profileData.user.tale_time && profileData.tale_times) || [];
+}
 // Строка «Время сказки» в настройках профиля: 20:00–22:00, одно время на всю семью (сервер — tale_time.js)
 function renderTaleTime() {
     const row = el('taleTimeRow');
     const select = el('taleTimeSelector');
     if (!row || !select) return;
-    const times = (profileData && profileData.tale_times) || [];
-    const shown = times.length > 0 && !!(profileData.user && profileData.user.tale_time);
-    row.style.display = shown ? '' : 'none';
-    if (!shown) return;
+    const times = taleTimes();
+    row.style.display = times.length ? '' : 'none';
+    if (!times.length) return;
     setText('lblTaleTime', tr('lbl_tale_time'));
     select.innerHTML = times.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('');
     select.value = taleTime();
     setText('taleTimeHint', tr(taleTimeToday() !== taleTime() ? 'tale_time_tomorrow' : 'tale_time_hint'));
 }
-async function changeTaleTime(time) {
+async function changeTaleTime(time, { quiet = false } = {}) {
     const select = el('taleTimeSelector');
     if (select) select.disabled = true;
     try {
@@ -797,7 +800,7 @@ async function changeTaleTime(time) {
         profileData.user.tale_time_today = saved.tale_time_today;
         applyLanguage();       // время стоит и в других текстах: главная, тарифы, первая сказка
         renderStoriesList();
-        if (saved.from_tomorrow) showAlert(tr(saved.tonight ? 'tale_time_tonight' : 'tale_time_tomorrow', { time: saved.tonight, next: saved.tale_time }));
+        if (saved.from_tomorrow && !quiet) showAlert(tr(saved.tonight ? 'tale_time_tonight' : 'tale_time_tomorrow', { time: saved.tonight, next: saved.tale_time }));
     } catch (err) {
         console.error('Не удалось сохранить время сказки:', err);
         showAlert(err.message || tr('error_generic'));
@@ -2440,26 +2443,53 @@ function readFirstStory() {
     switchAppTab('stories');
     openReader(firstStoryResult.storyId);
 }
-// --- Окно-подсказка после добавления ПЕРВОГО ребёнка ---
+// --- Окно после добавления ПЕРВОГО ребёнка: время вечерней сказки и первая сказка сразу ---
 // Новый родитель добавляет профиль и остаётся у формы, а карточка «Первая сказка» возникает выше неё. Чтобы её не пропустили,
 // показываем окно с предложением. «Получить» — как кнопка в карточке (один ребёнок — сказка уходит сразу);
-// «Позже» — закрываем окно и прокручиваем к карточке. Окно показывается один раз за сеанс и только пока сервер говорит first_story.available.
+// «Позже» — закрываем окно и прокручиваем к карточке. Окно показывается один раз за сеанс.
+// Здесь же спрашиваем, когда присылать вечернюю сказку (решение владельца 24.12.2026): в «Настройках» новичок выбор не найдёт.
+// Первой сказки сразу нет или детей добавили несколько — в окне только время и кнопка «Готово».
 let firstStoryPromptOpen = false;
 let firstStoryPromptShown = false;
+let firstStoryPromptTale = false;    // предлагать ли в окне первую сказку
+let taleTimeSaving = '';             // время, которое сейчас сохраняется
 function offerFirstStoryAfterFirstChild() {
-    if (firstStoryPromptShown || firstStoryBusy || firstStoryResult || !userExists) return;
-    if (allChildren.length !== 1) return;
-    if (!(profileData && profileData.first_story && profileData.first_story.available)) return;
+    if (firstStoryPromptShown || firstStoryBusy || firstStoryResult || !userExists || !allChildren.length) return;
+    firstStoryPromptTale = allChildren.length === 1 && !!(profileData && profileData.first_story && profileData.first_story.available);
+    if (!firstStoryPromptTale && !taleTimes().length) return;
     openFirstStoryPrompt();
+}
+function renderFirstStoryPrompt() {
+    setText('firstStoryPromptTitle', tr(allChildren.length > 1 ? 'first_story_prompt_title_many' : 'first_story_prompt_title'));
+    setText('firstStoryPromptText', tr(firstStoryPromptTale ? 'first_story_prompt_text' : 'tale_time_pick_only'));
+    setText('firstStoryPromptGo', tr('first_story_btn'));
+    setText('firstStoryPromptLater', tr('first_story_prompt_later'));
+    setText('firstStoryPromptDone', tr('tale_time_pick_done'));
+    ['firstStoryPromptGo', 'firstStoryPromptLater'].forEach(id => { if (el(id)) el(id).hidden = !firstStoryPromptTale; });
+    if (el('firstStoryPromptDone')) el('firstStoryPromptDone').hidden = firstStoryPromptTale;
+    const pick = el('taleTimePick');
+    const list = el('taleTimePickList');
+    if (!pick || !list) return;
+    pick.hidden = !taleTimes().length;
+    if (pick.hidden) return;
+    const chosen = taleTimeSaving || taleTime();
+    setText('taleTimePickTitle', tr('tale_time_pick_title'));
+    setText('taleTimePickNote', tr(!taleTimeSaving && taleTimeToday() !== taleTime() ? 'tale_time_tomorrow' : 'tale_time_pick_note'));
+    list.innerHTML = taleTimes().map(t => `<button type="button" class="time-pick__btn" role="radio" aria-checked="${t === chosen}" data-tale-time="${escapeHtml(t)}"${taleTimeSaving ? ' disabled' : ''}>${escapeHtml(t)}</button>`).join('');
+}
+async function pickTaleTime(time) {
+    if (taleTimeSaving || time === taleTime()) return;
+    taleTimeSaving = time;
+    renderFirstStoryPrompt();
+    await changeTaleTime(time, { quiet: true });   // «с завтрашнего дня» окно говорит само, под временами
+    taleTimeSaving = '';
+    renderFirstStoryPrompt();
 }
 function openFirstStoryPrompt() {
     const sheet = el('firstStoryPrompt');
     if (!sheet) return;
     firstStoryPromptShown = true;
-    setText('firstStoryPromptTitle', tr('first_story_prompt_title'));
-    setText('firstStoryPromptText', tr('first_story_prompt_text'));
-    setText('firstStoryPromptGo', tr('first_story_btn'));
-    setText('firstStoryPromptLater', tr('first_story_prompt_later'));
+    renderFirstStoryPrompt();
     const close = el('firstStoryPromptClose');
     if (close) close.setAttribute('aria-label', tr('first_story_close'));
     firstStoryPromptOpen = true;
@@ -2490,6 +2520,10 @@ document.addEventListener('click', (event) => {
     else if (action === 'close') closeFirstStorySheet();
     else if (action === 'prompt-go') { closeFirstStoryPrompt(); startFirstStory(); }
     else if (action === 'prompt-later') { closeFirstStoryPrompt(); revealFirstStoryCard(); }
+});
+document.addEventListener('click', (event) => {
+    const node = event.target.closest('[data-tale-time]');
+    if (node) pickTaleTime(node.getAttribute('data-tale-time'));
 });
 
 // =====================================================================
