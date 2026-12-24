@@ -14,6 +14,8 @@ const tg = window.Telegram && window.Telegram.WebApp ? window.Telegram.WebApp : 
 const initData = tg ? (tg.initData || '') : '';
 if (tg) {
     try { tg.ready(); tg.expand(); } catch (e) { /* старые клиенты Telegram */ }
+    // iPhone без кнопки «Домой»: нижние углы экрана скруглены, и крайние вкладки нижнего меню заходили на скругление (style.css → .ios-round)
+    if (tg.platform === 'ios' && Math.max(screen.width, screen.height) >= 780) document.documentElement.classList.add('ios-round');
 }
 // Словари (на случай, если файл языка не загрузился, — пустые объекты)
 const i18n_app = {
@@ -795,22 +797,19 @@ async function changeAppLanguage(newLang) {
 function taleTimes() {
     return (profileData && profileData.user && profileData.user.tale_time && profileData.tale_times) || [];
 }
-// Строка «Время сказки» в настройках профиля: 20:00–22:00, одно время на всю семью (сервер — tale_time.js)
+// Строка «Время сказки» в настройках профиля: 20:00–22:00, одно время на всю семью (сервер — tale_time.js).
+// Кнопка открывает своё окно выбора (openTaleTimeSheet): системный список на каждом телефоне выглядит по-своему.
 function renderTaleTime() {
     const row = el('taleTimeRow');
-    const select = el('taleTimeSelector');
-    if (!row || !select) return;
-    const times = taleTimes();
-    row.style.display = times.length ? '' : 'none';
-    if (!times.length) return;
+    if (!row) return;
+    row.style.display = taleTimes().length ? '' : 'none';
+    if (!taleTimes().length) return;
     setText('lblTaleTime', tr('lbl_tale_time'));
-    select.innerHTML = times.map(t => `<option value="${escapeHtml(t)}">${escapeHtml(t)}</option>`).join('');
-    select.value = taleTime();
+    setText('taleTimeValue', taleTime());
     setText('taleTimeHint', tr(taleTimeToday() !== taleTime() ? 'tale_time_tomorrow' : 'tale_time_hint'));
 }
-async function changeTaleTime(time, { quiet = false } = {}) {
-    const select = el('taleTimeSelector');
-    if (select) select.disabled = true;
+// Сохраняет время и обновляет все тексты, где оно стоит; ошибка — предупреждение, прежнее время остаётся
+async function changeTaleTime(time) {
     try {
         const saved = await api('/api/app/tale-time', { method: 'POST', body: { time } });
         profileData.user.tale_time = saved.tale_time;
@@ -818,15 +817,79 @@ async function changeTaleTime(time, { quiet = false } = {}) {
         profileData.next_tale_at = saved.next_tale_at;
         applyLanguage();       // время стоит и в других текстах: главная, тарифы, первая сказка
         renderStoriesList();
-        if (saved.from_tomorrow && !quiet) showAlert(tr(saved.tonight ? 'tale_time_tonight' : 'tale_time_tomorrow', { time: saved.tonight, next: saved.tale_time }));
     } catch (err) {
         console.error('Не удалось сохранить время сказки:', err);
         showAlert(err.message || tr('error_generic'));
-        renderTaleTime();      // вернуть прежнее время в списке
-    } finally {
-        if (select) select.disabled = false;
     }
 }
+// Кнопки со временами: общие для окна из «Настроек» и окна после добавления первого ребёнка
+let taleTimeSaving = '';             // время, которое сейчас сохраняется
+function taleTimeButtons() {
+    const chosen = taleTimeSaving || taleTime();
+    return taleTimes().map(t => `<button type="button" class="time-pick__btn" role="radio" aria-checked="${t === chosen}" data-tale-time="${escapeHtml(t)}"${taleTimeSaving ? ' disabled' : ''}>${escapeHtml(t)}</button>`).join('');
+}
+async function pickTaleTime(time) {
+    if (taleTimeSaving || time === taleTime()) return;
+    taleTimeSaving = time;
+    renderTaleTimePickers();
+    await changeTaleTime(time);
+    taleTimeSaving = '';
+    renderTaleTimePickers();
+}
+function renderTaleTimePickers() {
+    if (taleTimeSheetOpen) renderTaleTimeSheet();
+    if (firstStoryPromptOpen) renderFirstStoryPrompt();
+}
+
+// ---------- Окно «Время сказки» из «Настроек»: время сохраняется по нажатию, под временами — когда ждать сказку ----------
+let taleTimeSheetOpen = false;
+// Когда ждать сказку при выбранном времени: ближайшая; сегодня ещё старое время, а новое с завтра; сказки не придёт
+function taleTimeSheetNote() {
+    if (!allChildren.length) return tr('empty_today_nokids');
+    const next = taleNext();
+    if (!next) return tr('tale_time_pick_none');
+    const today = taleTimeToday();
+    if (today !== taleTime() && next === tr('tale_next_today', { time: today })) return tr('tale_time_tonight', { time: today, next: taleTime() });
+    return tr('tale_time_sheet_next');
+}
+function renderTaleTimeSheet() {
+    const list = el('taleTimeSheetList');
+    if (!list) return;
+    setText('taleTimeSheetTitle', tr('tale_time_pick_title'));
+    setText('taleTimeSheetSub', tr('tale_time_hint'));
+    setText('taleTimeSheetDone', tr('tale_time_pick_done'));
+    list.innerHTML = taleTimeButtons();
+    if (!taleTimeSaving) setText('taleTimeSheetNote', taleTimeSheetNote());
+}
+function openTaleTimeSheet() {
+    const sheet = el('taleTimeSheet');
+    if (!sheet || !taleTimes().length) return;
+    taleTimeSheetOpen = true;
+    renderTaleTimeSheet();
+    const close = el('taleTimeSheetClose');
+    if (close) close.setAttribute('aria-label', tr('first_story_close'));
+    sheet.hidden = false;
+    document.body.classList.add('sheet-open');
+    showTelegramBack();
+    const panel = sheet.querySelector('.tariff-sheet__panel');
+    if (panel) { panel.scrollTop = 0; try { panel.focus({ preventScroll: true }); } catch (e) { /* не страшно */ } }
+}
+function closeTaleTimeSheet() {
+    if (!taleTimeSheetOpen) return;
+    taleTimeSheetOpen = false;
+    const sheet = el('taleTimeSheet');
+    if (sheet) sheet.hidden = true;
+    document.body.classList.remove('sheet-open');
+    hideTelegramBack();
+    const button = el('taleTimeBtn');
+    if (button) { try { button.focus({ preventScroll: true }); } catch (e) { /* не страшно */ } }
+}
+document.addEventListener('click', (event) => {
+    const time = event.target.closest('[data-tale-time]');
+    if (time) pickTaleTime(time.getAttribute('data-tale-time'));
+    else if (event.target.closest('[data-tale-time-close]')) closeTaleTimeSheet();
+});
+document.addEventListener('keydown', (event) => { if (event.key === 'Escape') closeTaleTimeSheet(); });
 function applyLanguage() {
     document.documentElement.lang = currentLang;
 
@@ -1369,7 +1432,8 @@ function tariffAudioAllowed() {
 // тогда «Назад» закрывает только его). Обработчик вешается один раз, дальше кнопку только показываем и прячем.
 let telegramBackBound = false;
 function onTelegramBack() {
-    if (tariffSheetOpen) closeTariffs();
+    if (taleTimeSheetOpen) closeTaleTimeSheet();
+    else if (tariffSheetOpen) closeTariffs();
     else if (currentStory) closeReader();
     else if (typeof closeGame === 'function') closeGame();
 }
@@ -2470,7 +2534,6 @@ function readFirstStory() {
 let firstStoryPromptOpen = false;
 let firstStoryPromptShown = false;
 let firstStoryPromptTale = false;    // предлагать ли в окне первую сказку
-let taleTimeSaving = '';             // время, которое сейчас сохраняется
 function offerFirstStoryAfterFirstChild() {
     if (firstStoryPromptShown || firstStoryBusy || firstStoryResult || !userExists || !allChildren.length) return;
     firstStoryPromptTale = allChildren.length === 1 && !!(profileData && profileData.first_story && profileData.first_story.available);
@@ -2491,18 +2554,9 @@ function renderFirstStoryPrompt() {
     if (!pick || !list) return;
     pick.hidden = !taleTimes().length;
     if (pick.hidden) return;
-    const chosen = taleTimeSaving || taleTime();
     setText('taleTimePickTitle', tr('tale_time_pick_title'));
     setText('taleTimePickNote', tr(!taleTimeSaving && taleTimeToday() !== taleTime() ? 'tale_time_tomorrow' : 'tale_time_pick_note'));
-    list.innerHTML = taleTimes().map(t => `<button type="button" class="time-pick__btn" role="radio" aria-checked="${t === chosen}" data-tale-time="${escapeHtml(t)}"${taleTimeSaving ? ' disabled' : ''}>${escapeHtml(t)}</button>`).join('');
-}
-async function pickTaleTime(time) {
-    if (taleTimeSaving || time === taleTime()) return;
-    taleTimeSaving = time;
-    renderFirstStoryPrompt();
-    await changeTaleTime(time, { quiet: true });   // «с завтрашнего дня» окно говорит само, под временами
-    taleTimeSaving = '';
-    renderFirstStoryPrompt();
+    list.innerHTML = taleTimeButtons();
 }
 function openFirstStoryPrompt() {
     const sheet = el('firstStoryPrompt');
@@ -2539,10 +2593,6 @@ document.addEventListener('click', (event) => {
     else if (action === 'close') closeFirstStorySheet();
     else if (action === 'prompt-go') { closeFirstStoryPrompt(); startFirstStory(); }
     else if (action === 'prompt-later') { closeFirstStoryPrompt(); revealFirstStoryCard(); }
-});
-document.addEventListener('click', (event) => {
-    const node = event.target.closest('[data-tale-time]');
-    if (node) pickTaleTime(node.getAttribute('data-tale-time'));
 });
 
 // =====================================================================
