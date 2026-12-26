@@ -1256,6 +1256,21 @@ body.light-theme .time-pick__btn:not([aria-checked="true"]) { background: rgba(2
     font-size: 15px; font-weight: 600; color: var(--text-muted);
 }
 .first-story-prompt__later:active { background: rgba(255, 255, 255, 0.05); }
+/* Предложение тарифа после сказки: карточка тарифа, главная кнопка — как «Получить первую сказку», ниже «Другие тарифы» и тихий отказ */
+#taleOfferSheet [hidden] { display: none; }
+.tale-offer { margin: 0 0 16px; padding: 16px; border: 1px solid rgba(var(--gold-rgb), 0.45); border-radius: 16px; background: rgba(var(--gold-rgb), 0.08); }
+.tale-offer__head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 4px 12px; margin-bottom: 12px; }
+.tale-offer__name { font-size: 18px; font-weight: 800; color: var(--gold-main); }
+.tale-offer__price { font-size: 13px; color: var(--text-muted); }
+.tale-offer__price b { font-size: 18px; font-weight: 800; color: var(--text-main); font-variant-numeric: tabular-nums; }
+.tale-offer__points { list-style: none; margin: 0; padding: 0; display: grid; gap: 9px; }
+.tale-offer__points li { display: flex; align-items: flex-start; gap: 9px; font-size: 14px; line-height: 1.4; color: var(--text-main); }
+.tale-offer__points .ic { flex: 0 0 auto; margin-top: 2px; font-size: 16px; color: var(--gold-main); }
+.tale-offer__all, .kids-summary__more {
+    display: block; width: 100%; box-sizing: border-box; margin-top: 10px; padding: 13px 14px; border-radius: 12px; cursor: pointer;
+    background: none; border: 1px solid var(--glass-border); color: var(--text-main); font-size: 15px; font-weight: 600;
+}
+.tale-offer__all:active, .kids-summary__more:active { background: rgba(255, 255, 255, 0.05); }
 .first-story__spin {
     width: 16px; height: 16px; flex: 0 0 auto; border-radius: 50%;
     border: 2px solid rgba(42, 34, 51, 0.25); border-top-color: var(--on-gold); animation: audioSpin 0.9s linear infinite;
