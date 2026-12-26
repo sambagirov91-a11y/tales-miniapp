@@ -355,7 +355,6 @@ function showLoadError(err) {
 async function boot() {
     applyTheme();
     applyLanguage();
-    window.toggleParentBtn();
 
     if (!initData) {
         showScreen('openInTelegram');
@@ -478,9 +477,9 @@ async function loadProfile() {
     }
 
     if (!data.user || !data.user.profile_complete) {
-        prefillParentForm(data.user);
+        renderStartForm();
         showScreen('parent');
-    } else {
+    } else if (!startBusy) {     // анкета ещё отправляется: её экран остаётся, пока не готовы первые сказки (start-form.js)
         showScreen('main');
     }
 
@@ -711,85 +710,8 @@ function onTermsRequired() {
 window.acceptTerms = acceptTerms;
 window.snoozeTerms = snoozeTerms;
 
-// =====================================================================
-// АНКЕТА РОДИТЕЛЯ
-// =====================================================================
-function prefillParentForm(user) {
-    if (!user) return;
-    const nameInput = el('parentNameInput');
-    if (nameInput && !nameInput.value) nameInput.value = user.parent_name || '';
-    const ageInput = el('parentAgeInput');
-    if (ageInput && !ageInput.value && user.parent_age) ageInput.value = user.parent_age;
-}
-
-function checkCustomRole(value) {
-    const input = el('customParentRole');
-    if (input) input.style.display = value === 'Другое' ? 'block' : 'none';
-}
-
-// Выбор роли карточкой на экране регистрации: значение хранится в скрытом поле (по-русски, для базы)
-function pickParentRole(value) {
-    const hidden = el('parentRoleSelect');
-    if (hidden) hidden.value = value;
-    document.querySelectorAll('#parentModal .reg-role').forEach(card => {
-        card.classList.toggle('is-on', card.dataset.role === value);
-    });
-    checkCustomRole(value);
-    if (value === 'Другое') { const input = el('customParentRole'); if (input) input.focus(); }
-}
-window.pickParentRole = pickParentRole;
-
-// Заголовок поля на экране регистрации: иконка остаётся, меняется только текст в span
+// Анкета новичка — в start-form.js. Заголовок поля на её экране: иконка остаётся, меняется только текст в span
 function setRegLabel(id, text) { const node = document.querySelector('#' + id + ' span'); if (node) node.innerText = text; }
-
-// Подпись на кнопке «Продолжить» (внутри кнопки ещё стрелка, поэтому меняем только span)
-function setParentBtnLabel(text) { setText('saveParentBtnText', text); }
-
-window.toggleParentBtn = function () {
-    const privacy = el('cbPrivacy');
-    const offer = el('cbOffer');
-    const button = el('saveParentBtn');
-    if (!privacy || !offer || !button) return;
-    const enabled = privacy.checked && offer.checked;
-    button.disabled = !enabled;
-};
-async function saveParentInfo() {
-    const parentName = (el('parentNameInput') ? el('parentNameInput').value : '').trim();
-    let role = el('parentRoleSelect') ? el('parentRoleSelect').value : '';
-    if (role === 'Другое') role = (el('customParentRole') ? el('customParentRole').value : '').trim();
-    const age = parseInt(el('parentAgeInput') ? el('parentAgeInput').value : '', 10);
-    const agreedPrivacy = !!(el('cbPrivacy') && el('cbPrivacy').checked);
-    const agreedOffer = !!(el('cbOffer') && el('cbOffer').checked);
-
-    if (!parentName) return showAlert(tr('alert_enter_parent_name'));
-    if (!role || isNaN(age) || age < 10 || age > 100) return showAlert(tr('alert_parent_role_age'));
-    if (!agreedPrivacy || !agreedOffer) return showAlert(tr('alert_accept_terms'));
-
-    const button = el('saveParentBtn');
-    if (button) { setParentBtnLabel(tr('saving')); button.disabled = true; }
-
-    try {
-        const saved = await api('/api/app/parent', {
-            method: 'POST',
-            body: { parentName, role, age, agreedPrivacy, agreedOffer, language: currentLang }
-        });
-        await loadProfile();
-        // Человек пришёл по ссылке подарка: сервер уже создал ребёнка и положил сказку — показываем её, а не просим «добавьте ребёнка»
-        if (saved && Array.isArray(saved.gifts) && saved.gifts.length) {
-            switchAppTab('stories');
-            giftState.part = 'received';
-            setGiftView('gifts');
-        } else {
-            openChildrenIfEmpty();
-        }
-    } catch (err) {
-        console.error(err);
-        showAlert(err.message || tr('error_generic'));
-    } finally {
-        if (button) { setParentBtnLabel(tr('saveParentBtn')); button.disabled = false; }
-        window.toggleParentBtn();
-    }
-}
 // =====================================================================
 // ЯЗЫК И ТЕКСТЫ ИНТЕРФЕЙСА
 // =====================================================================
@@ -940,25 +862,11 @@ function applyLanguage() {
     setText('aliceSuccessTitle', tr('aliceSuccessTitle'));
     setText('aliceSuccessText', tr('aliceSuccessText'));
     setText('aliceSuccessPhrase', ALICE_SKILL_PHRASE);
-    setText('modalTitle', tr('modalTitle'));
-    setText('modalSub', tr('modalSub'));
-    setRegLabel('labelParentName', tr('labelParentName'));
-    setPlaceholder('parentNameInput', tr('parentNamePlaceholder'));
-    setRegLabel('labelParentRole', tr('labelParentRole'));
-    setText('roleMother', tr('roleMother'));
-    setText('roleFather', tr('roleFather'));
-    setText('roleGrandma', tr('roleGrandma'));
-    setText('roleGrandpa', tr('roleGrandpa'));
-    setText('roleNanny', tr('roleNanny'));
-    setText('roleOther', tr('roleOther'));
-    setPlaceholder('customParentRole', tr('customRolePlaceholder'));
-    setRegLabel('labelParentAge', tr('labelParentAge'));
-    setPlaceholder('parentAgeInput', tr('parentAgePlaceholder'));
+    renderStartForm();
     const privacyText = el('textPrivacy');
     if (privacyText) privacyText.innerHTML = tr('textPrivacy');
     const offerText = el('textOffer');
     if (offerText) offerText.innerHTML = tr('textOffer');
-    setParentBtnLabel(tr('saveParentBtn'));
     setIconText('lblChildren', 'kids', tr('lbl_children'));
     setIconText('lblNewStories', 'sparkles', tr('lbl_new_stories'));
     setIconText('lblArchiveStories', 'tales', tr('lbl_archive_stories'));
@@ -2386,8 +2294,9 @@ function renderParentCard() {
             <button class="kid-btn info-card__btn" type="button" onclick="startParentEdit()">${iconText('edit', tr('kids_btn_edit'))}</button>`;
         return;
     }
-    const known = PARENT_ROLES.some(([role]) => role === user.parent_role);
-    const options = PARENT_ROLES.map(([role, key]) =>
+    // Роль не указана (короткая анкета) — пустой пункт «—», а не «Другое» с пустым полем
+    const known = !user.parent_role || PARENT_ROLES.some(([role]) => role === user.parent_role);
+    const options = (user.parent_role ? '' : '<option value="" selected>—</option>') + PARENT_ROLES.map(([role, key]) =>
         `<option value="${role}"${role === user.parent_role ? ' selected' : ''}>${escapeHtml(tr(key))}</option>`).join('') +
         `<option value="Другое"${known ? '' : ' selected'}>${escapeHtml(tr('roleOther'))}</option>`;
     box.innerHTML = `
@@ -2583,6 +2492,7 @@ function readFirstStory() {
 let firstStoryPromptOpen = false;
 let firstStoryPromptShown = false;
 let firstStoryPromptTale = false;    // предлагать ли в окне первую сказку
+let firstStoryPromptAfterTale = false;   // новичок уже прочитал первую сказку: в окне только время следующих (start-form.js)
 function offerFirstStoryAfterFirstChild() {
     if (firstStoryPromptShown || firstStoryBusy || firstStoryResult || !userExists || !allChildren.length) return;
     firstStoryPromptTale = allChildren.length === 1 && !!(profileData && profileData.first_story && profileData.first_story.available);
@@ -2590,8 +2500,8 @@ function offerFirstStoryAfterFirstChild() {
     openFirstStoryPrompt();
 }
 function renderFirstStoryPrompt() {
-    setText('firstStoryPromptTitle', tr(allChildren.length > 1 ? 'first_story_prompt_title_many' : 'first_story_prompt_title'));
-    setText('firstStoryPromptText', firstStoryPromptTale ? withTaleNext('first_story_prompt_text')
+    setText('firstStoryPromptTitle', tr(firstStoryPromptAfterTale ? 'start_time_title' : allChildren.length > 1 ? 'first_story_prompt_title_many' : 'first_story_prompt_title'));
+    setText('firstStoryPromptText', firstStoryPromptAfterTale ? (taleNext() ? tr('tale_next_first') : '') : firstStoryPromptTale ? withTaleNext('first_story_prompt_text')
         : (taleNext() ? withTaleNext('tale_time_pick_only', 'tale_next_first') : tr('tale_time_pick_none')));
     setText('firstStoryPromptGo', tr('first_story_btn'));
     setText('firstStoryPromptLater', tr('first_story_prompt_later'));
@@ -2625,6 +2535,10 @@ function closeFirstStoryPrompt() {
     const sheet = el('firstStoryPrompt');
     if (sheet) sheet.hidden = true;
     if (!tariffSheetOpen && !firstStorySheetOpen) document.body.classList.remove('sheet-open');
+    if (firstStoryPromptAfterTale) {
+        firstStoryPromptAfterTale = false;
+        maybeShowTaleOffer();        // сказку дочитали до конца — предложение тарифа, как после любой первой сказки
+    }
 }
 // «Позже»: показываем, где лежит кнопка, — прокручиваем к карточке «Первая сказка» под профилями детей
 function revealFirstStoryCard() {
@@ -2996,12 +2910,14 @@ function closeReader() {
     closeGiftSheet();
     closeGiftSend();
     exitReportMode();
+    const closedId = currentStory ? currentStory.id : null;
     hide('readerScreen');
     document.body.style.overflow = 'auto';
     if (el('readerImg')) el('readerImg').src = '';
     if (el('readerText')) el('readerText').innerHTML = '';
     currentStory = null;
     if (!tariffSheetOpen) hideTelegramBack();
+    if (startAfterReader(closedId)) return;      // первая сказка новичка: список «Сказки готовы!» или вопрос о времени (start-form.js)
     maybeShowTaleOffer();
 }
 // =====================================================================
