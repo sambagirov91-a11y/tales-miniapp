@@ -8,12 +8,12 @@
     <!-- Самообновление: при запуске и возврате в приложение проверяет, не вышла ли новая версия (номера ?v= ниже), и перезагружается -->
     <script src="self-update.js?v=1"></script>
     <link rel="preload" as="image" href="logo.webp" type="image/webp">
-    <link rel="stylesheet" href="style.css?v=37">
+    <link rel="stylesheet" href="style.css?v=38">
     
     <!-- Подключаем внешние файлы со словарями для 3 языков -->
-<script src="miniapp-ru.js?v=50"></script>
-<script src="miniapp-uz.js?v=50"></script>
-<script src="miniapp-en.js?v=50"></script>
+<script src="miniapp-ru.js?v=51"></script>
+<script src="miniapp-uz.js?v=51"></script>
+<script src="miniapp-en.js?v=51"></script>
 </head>
 <body>
     <!-- Иконки интерфейса «Шахерезады» (SVG-спрайт, ~11 КБ, ~2,3 КБ в сжатии): <svg class="ic"><use href="#i-имя"></use></svg>. Иконки правятся прямо здесь (viewBox 24×24, линия 1.8, цвет currentColor) -->
@@ -42,56 +42,53 @@
     <button id="accountRestoreBtn" class="primary-btn" onclick="restoreAccount()"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-restore" xlink:href="#i-restore"></use></svg><span>Восстановить аккаунт</span></button>
 </div>
 
-<!-- ЭКРАН РЕГИСТРАЦИИ (анкета родителя) -->
+<!-- КОРОТКАЯ АНКЕТА НОВИЧКА (start-form.js): сколько детей, имя и пол каждого, язык сказок, согласия -->
 <div id="parentModal" class="reg-overlay" style="display: none;">
-    <div class="reg">
+    <div class="reg reg--start">
         <header class="reg-head">
             <img class="reg-hero" src="img/reg/hero.webp" alt="" width="168" height="114">
             <div class="reg-head__text">
-                <h1 id="modalTitle" class="reg-title">Расскажите о себе</h1>
-                <p id="modalSub" class="reg-sub">Это поможет нам сделать сказки для вашего ребёнка ещё интереснее и теплее 💜</p>
+                <h1 id="modalTitle" class="reg-title">Кто станет героем сказки?</h1>
+                <p id="modalSub" class="reg-sub">Первая сказка откроется сразу, бесплатно 💜</p>
             </div>
         </header>
 
-        <div class="reg-field" style="margin-top: 10px;">
-            <label id="labelParentName" class="reg-label" for="parentNameInput"><img src="img/reg/ic-person.webp" alt=""><span>Ваше имя</span></label>
-            <input type="text" id="parentNameInput" class="reg-input" placeholder="Введите ваше имя" autocomplete="given-name">
+        <div class="reg-field">
+            <div id="labelStartCount" class="reg-label"><img src="img/reg/ic-people.webp" alt=""><span>Сколько у вас детей?</span></div>
+            <div id="startCount" class="start-picks" role="group" aria-labelledby="labelStartCount"></div>
+            <div id="startKids"></div>
         </div>
 
         <div class="reg-field">
-            <div id="labelParentRole" class="reg-label"><img src="img/reg/ic-people.webp" alt=""><span>Кто вы для ребёнка?</span></div>
-            <!-- value остаётся на русском для базы данных, переводится только подпись карточки -->
-            <input type="hidden" id="parentRoleSelect" value="Мама">
-            <div class="reg-roles">
-            <button type="button" class="reg-role is-on" data-role="Мама" onclick="pickParentRole('Мама')"><img src="img/reg/role-mama.webp" alt="" width="48" height="38"><span id="roleMother">Мама</span></button>
-            <button type="button" class="reg-role" data-role="Папа" onclick="pickParentRole('Папа')"><img src="img/reg/role-papa.webp" alt="" width="48" height="38"><span id="roleFather">Папа</span></button>
-            <button type="button" class="reg-role" data-role="Бабушка" onclick="pickParentRole('Бабушка')"><img src="img/reg/role-babushka.webp" alt="" width="48" height="38"><span id="roleGrandma">Бабушка</span></button>
-            <button type="button" class="reg-role" data-role="Дедушка" onclick="pickParentRole('Дедушка')"><img src="img/reg/role-dedushka.webp" alt="" width="48" height="38"><span id="roleGrandpa">Дедушка</span></button>
-            <button type="button" class="reg-role" data-role="Няня" onclick="pickParentRole('Няня')"><img src="img/reg/role-nyanya.webp" alt="" width="48" height="38"><span id="roleNanny">Няня</span></button>
-            <button type="button" class="reg-role" data-role="Другое" onclick="pickParentRole('Другое')"><span class="reg-role__dots"><i></i><i></i><i></i></span><span id="roleOther">Другое</span></button>
-            </div>
-            <input type="text" id="customParentRole" class="reg-input reg-input--custom" placeholder="Укажите кто вы..." style="display: none;">
-        </div>
-
-        <div class="reg-field">
-            <label id="labelParentAge" class="reg-label" for="parentAgeInput"><img src="img/reg/ic-cal.webp" alt=""><span>Ваш возраст</span></label>
-            <input type="number" id="parentAgeInput" class="reg-input" placeholder="Сколько вам лет" inputmode="numeric">
+            <div id="labelStartLang" class="reg-label"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-tales" xlink:href="#i-tales"></use></svg><span>Язык сказок</span></div>
+            <div id="startLang" class="start-picks" role="group" aria-labelledby="labelStartLang"></div>
         </div>
 
         <div class="reg-sep"></div>
 
         <label class="reg-check">
-            <input type="checkbox" id="cbPrivacy" onchange="toggleParentBtn()">
+            <input type="checkbox" id="cbPrivacy" onchange="toggleStartBtn()">
             <span class="reg-check__box"></span>
             <span id="textPrivacy"></span>
         </label>
         <label class="reg-check">
-            <input type="checkbox" id="cbOffer" onchange="toggleParentBtn()">
+            <input type="checkbox" id="cbOffer" onchange="toggleStartBtn()">
             <span class="reg-check__box"></span>
             <span id="textOffer"></span>
         </label>
 
-        <button id="saveParentBtn" class="reg-btn" onclick="saveParentInfo()" disabled><span id="saveParentBtnText">Продолжить</span><svg class="ic" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+        <button id="startBtn" type="button" class="reg-btn" onclick="submitStartForm()" disabled><span id="startBtnText">Получить сказку</span><svg class="ic" aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
+    </div>
+</div>
+
+<!-- «СКАЗКИ ГОТОВЫ!»: первая сказка каждому ребёнку, если детей несколько (start-form.js) -->
+<div id="startReady" class="reg-overlay" style="display: none;">
+    <div class="reg reg--start reg--ready">
+        <h1 id="startReadyTitle" class="reg-title">Сказки готовы!</h1>
+        <p id="startReadyText" class="reg-sub"></p>
+        <div id="startReadyList"></div>
+        <p id="startReadyNote" class="reg-sub"></p>
+        <button id="startReadyHome" type="button" class="start-home" data-start-action="home">На главную</button>
     </div>
 </div>
 
@@ -759,6 +756,8 @@
     <script src="ads.js?v=1"></script>
     <!-- Вкладка «Игры»: загадки по сказке, звёзды и приз -->
     <script src="games.js?v=2"></script>
-    <script src="app.js?v=64"></script>
+    <!-- Короткая анкета новичка и экран «Сказки готовы!» -->
+    <script src="start-form.js?v=1"></script>
+    <script src="app.js?v=65"></script>
 </body>
 </html>
