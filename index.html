@@ -8,12 +8,12 @@
     <!-- Самообновление: при запуске и возврате в приложение проверяет, не вышла ли новая версия (номера ?v= ниже), и перезагружается -->
     <script src="self-update.js?v=1"></script>
     <link rel="preload" as="image" href="logo.webp" type="image/webp">
-    <link rel="stylesheet" href="style.css?v=36">
+    <link rel="stylesheet" href="style.css?v=37">
     
     <!-- Подключаем внешние файлы со словарями для 3 языков -->
-<script src="miniapp-ru.js?v=49"></script>
-<script src="miniapp-uz.js?v=49"></script>
-<script src="miniapp-en.js?v=49"></script>
+<script src="miniapp-ru.js?v=50"></script>
+<script src="miniapp-uz.js?v=50"></script>
+<script src="miniapp-en.js?v=50"></script>
 </head>
 <body>
     <!-- Иконки интерфейса «Шахерезады» (SVG-спрайт, ~11 КБ, ~2,3 КБ в сжатии): <svg class="ic"><use href="#i-имя"></use></svg>. Иконки правятся прямо здесь (viewBox 24×24, линия 1.8, цвет currentColor) -->
@@ -690,6 +690,25 @@
         </div>
     </div>
 
+    <!-- ПРЕДЛОЖЕНИЕ ТАРИФА ПОСЛЕ СКАЗКИ (26.12.2026): один раз в пробном периоде, когда сказку дочитали или дослушали (app.js → maybeShowTaleOffer) -->
+    <div id="taleOfferSheet" class="tariff-sheet" role="dialog" aria-modal="true" aria-labelledby="taleOfferTitle" hidden>
+        <div class="tariff-sheet__backdrop" data-tale-offer="later"></div>
+        <div class="tariff-sheet__panel" tabindex="-1">
+            <div class="tariff-sheet__grab" aria-hidden="true"></div>
+            <header class="tariff-sheet__head">
+                <div class="tariff-sheet__heading">
+                    <h2 id="taleOfferTitle" class="tariff-sheet__title">Понравилась сказка?</h2>
+                    <p id="taleOfferText" class="tariff-sheet__sub"></p>
+                </div>
+                <button id="taleOfferClose" class="tariff-sheet__close" type="button" data-tale-offer="later" aria-label="Закрыть"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-close" xlink:href="#i-close"></use></svg></button>
+            </header>
+            <div id="taleOfferCard" class="tale-offer"></div>
+            <button id="taleOfferGo" class="first-story__btn" type="button" data-tale-offer="go">Выбрать тариф</button>
+            <button id="taleOfferAll" class="tale-offer__all" type="button" data-tale-offer="all"></button>
+            <button id="taleOfferLater" class="first-story-prompt__later" type="button" data-tale-offer="later">Пока попробую бесплатно</button>
+        </div>
+    </div>
+
     <!-- ОКНО «ВРЕМЯ СКАЗКИ» (24.12.2026): открывается из «Настроек»; время сохраняется сразу по нажатию (app.js → openTaleTimeSheet) -->
     <div id="taleTimeSheet" class="tariff-sheet" role="dialog" aria-modal="true" aria-labelledby="taleTimeSheetTitle" hidden>
         <div class="tariff-sheet__backdrop" data-tale-time-close></div>
@@ -740,6 +759,6 @@
     <script src="ads.js?v=1"></script>
     <!-- Вкладка «Игры»: загадки по сказке, звёзды и приз -->
     <script src="games.js?v=2"></script>
-    <script src="app.js?v=63"></script>
+    <script src="app.js?v=64"></script>
 </body>
 </html>

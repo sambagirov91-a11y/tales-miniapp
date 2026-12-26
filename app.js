@@ -128,6 +128,17 @@ function formatDate(iso, options) {
         return new Date(iso).toLocaleDateString('ru-RU', options);
     }
 }
+// «2 января» / «2-yanvar» / «2 January» по ташкентскому времени. Узбекские месяцы — свои: не у каждого телефона есть их названия («M01 2»)
+const UZ_MONTHS = ['yanvar', 'fevral', 'mart', 'aprel', 'may', 'iyun', 'iyul', 'avgust', 'sentyabr', 'oktyabr', 'noyabr', 'dekabr'];
+function formatDayMonth(iso) {
+    const ms = new Date(iso).getTime();
+    if (!Number.isFinite(ms)) return '';
+    if (currentLang === 'uz') {
+        const d = new Date(ms + TASHKENT_MS);
+        return `${d.getUTCDate()}-${UZ_MONTHS[d.getUTCMonth()]}`;
+    }
+    return formatDate(iso, { day: 'numeric', month: 'long', timeZone: 'Asia/Tashkent' });
+}
 function serverNow() { return Date.now() + clockOffsetMs; }
 function showAlert(message, always) {
     // Окно обязательного принятия документов открыто: сообщения от фоновых запросов за ним не нужны (always — важное, например «не сохранилось»)
@@ -383,17 +394,19 @@ async function boot() {
     const openParam = params.get('open');
     const srcParam = params.get('src') || '';
     const ridParam = params.get('rid') || '';
-    if (sharePick.length || openParam || srcParam || ridParam) {
+    const tariffParam = params.get('tariff') || '';      // какой тариф выделить в окне (бот предложил конкретный)
+    if (sharePick.length || openParam || srcParam || ridParam || tariffParam) {
         const cleanUrl = new URL(window.location.href);
         cleanUrl.searchParams.delete('share_pick');
         cleanUrl.searchParams.delete('open');
         cleanUrl.searchParams.delete('src');
         cleanUrl.searchParams.delete('rid');
+        cleanUrl.searchParams.delete('tariff');
         window.history.replaceState({}, '', cleanUrl.toString());
     }
     if (REMINDER_RID_RE.test(ridParam)) offerRid = ridParam;
     if (openParam === 'tariffs' && profileReady) {
-        openTariffs(BOT_OFFER_SOURCES.includes(srcParam) ? srcParam : 'bot');
+        openTariffs(BOT_OFFER_SOURCES.includes(srcParam) ? srcParam : 'bot', null, { tariff: tariffParam });
     } else if (openParam === 'stories' && profileReady) {
         switchAppTab('stories');
     } else if (openParam === 'gifts' && profileReady) {
@@ -415,6 +428,7 @@ async function boot() {
         openReader(storyId, { share: wantShare });
     } else {
         openChildrenIfEmpty();
+        maybeShowTaleOffer();      // сказку дочитали в прошлый раз и сразу закрыли приложение
     }
     subscribeReturnFromPayment();
 }
@@ -839,6 +853,7 @@ async function pickTaleTime(time) {
 function renderTaleTimePickers() {
     if (taleTimeSheetOpen) renderTaleTimeSheet();
     if (firstStoryPromptOpen) renderFirstStoryPrompt();
+    if (taleOfferOpen) renderTaleOffer();
 }
 
 // ---------- Окно «Время сказки» из «Настроек»: время сохраняется по нажатию, под временами — когда ждать сказку ----------
@@ -1124,6 +1139,7 @@ document.addEventListener('click', (event) => {
 // Цены, лимиты и дедлайн акции решает сервер — здесь только показ.
 // =====================================================================
 const TARIFF_POPULAR = 'baby';                    // на этой карточке бейдж «Популярный»
+const TARIFF_RECOMMENDED = 'start';               // этот тариф выделен при открытии окна и предлагается после сказки (решение владельца 26.12.2026)
 let tariffSheetOpen = false;
 let tariffTimerInterval = null;
 let payingTariff = false;
@@ -1396,7 +1412,8 @@ function startPromoTimer(deadlineMs, keepsTrialDays) {
 // ---------------------------------------------------------------------
 // Метки сообщений бота с кнопкой «Тарифы» (src) и личный номер напоминания (rid; 10.12.2026). Номер живёт до закрытия
 // приложения и уходит с событиями окна тарифов и с запросом ссылки на оплату — так сервер видит, какое сообщение сработало.
-const BOT_OFFER_SOURCES = ['renew_d2', 'renew_d1', 'renew_d0', 'trial_d2', 'trial_d1', 'trial_d0', 'ended'];
+// pay_money — «Сейчас нет денег» на вопрос «Что помешало?» после незавершённой оплаты: кнопка ведёт на тариф дешевле (26.12.2026).
+const BOT_OFFER_SOURCES = ['renew_d2', 'renew_d1', 'renew_d0', 'trial_d2', 'trial_d1', 'trial_d0', 'ended', 'pay_money', 'pay_remind'];
 const REMINDER_RID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 let offerRid = null;
 const withOfferRid = (body) => (offerRid ? { ...body, rid: offerRid } : body);
@@ -1434,6 +1451,7 @@ let telegramBackBound = false;
 function onTelegramBack() {
     if (taleTimeSheetOpen) closeTaleTimeSheet();
     else if (tariffSheetOpen) closeTariffs();
+    else if (taleOfferOpen) closeTaleOffer();
     else if (currentStory) closeReader();
     else if (typeof closeGame === 'function') closeGame();
 }
@@ -1447,14 +1465,27 @@ function showTelegramBack() {
 function hideTelegramBack() {
     try { if (tg && tg.BackButton) tg.BackButton.hide(); } catch (e) { /* старые клиенты */ }
 }
-function openTariffs(source, tab) {
+// Тарифы окна. tariffMinKids — показать только те, где детей помещается не меньше (кнопка «Добавить ещё ребёнка»); 0 — все.
+let tariffMinKids = 0;
+function tariffsForKids(count) {
+    const items = (profileData && profileData.tariffs && profileData.tariffs.items) || [];
+    return items.filter(i => Number(i.max_children) >= count);
+}
+function tariffItems() {
+    const fit = tariffMinKids ? tariffsForKids(tariffMinKids) : [];
+    return fit.length ? fit : profileData.tariffs.items;
+}
+// opts.minKids — см. tariffMinKids; opts.tariff — какой тариф выделить сразу
+function openTariffs(source, tab, opts = {}) {
     if (!userExists || !profileData || !profileData.tariffs) return;
+    tariffMinKids = Math.max(0, Math.floor(Number(opts.minKids) || 0));
     tariffTab = tab === 'audio' && tariffAudioAllowed() && el('tariffPaneAudio') ? 'audio' : 'plans';
     // Событие «увидел предложение подписки» — только когда человек попал на тарифы, а не сразу на покупку озвучек
     if (tariffTab === 'plans') trackAppEvent(withOfferRid({ event_name: 'subscription_offer_viewed', source: typeof source === 'string' ? source : 'other', plan_state: planStateForEvent() }));
     tariffSheetOpen = true;
     tariffTermMonths = 1;
-    tariffSelectedId = null;
+    const asked = profileData.tariffs.items.find(i => i.id === opts.tariff);
+    tariffSelectedId = asked && asked.state !== 'blocked_children' ? asked.id : null;
     tariffAudioPick = null;
     renderTariffSheet();
     const sheet = el('tariffSheet');
@@ -1473,8 +1504,8 @@ function closeTariffs() {
     if (tariffTimerInterval) { clearInterval(tariffTimerInterval); tariffTimerInterval = null; }
     const sheet = el('tariffSheet');
     if (sheet) sheet.hidden = true;
-    document.body.classList.remove('sheet-open');
-    if (!currentStory) hideTelegramBack();       // читалка под окном открыта — «Назад» остаётся ей
+    if (!taleOfferOpen) document.body.classList.remove('sheet-open');
+    if (!currentStory && !taleOfferOpen) hideTelegramBack();       // читалка под окном открыта — «Назад» остаётся ей
 }
 // Переключение вкладок окна
 function setTariffTab(tab) {
@@ -1593,11 +1624,13 @@ async function buyVoiceoverOffer(index, button) {
 // Старое имя функции: на случай, если Telegram показал закэшированный index.html
 function initiatePayment() { openTariffs(); }
 
-// Какой тариф выделен при открытии окна: действующий → с акцией → «Популярный» → первый, который можно выбрать
+// Какой тариф выделен при открытии окна: действующий → «Старт» → с акцией → «Популярный» → первый, который можно выбрать.
+// До 26.12.2026 первым шёл тариф с акцией: новичку сразу выделялся самый дешёвый, хотя покупали чаще «Старт».
 function defaultTariffId(items) {
     const pick = (test) => { const found = items.find(test); return found ? found.id : null; };
     const open = (i) => i.state !== 'blocked_children';
     return pick(i => i.state === 'current')
+        || pick(i => open(i) && i.id === TARIFF_RECOMMENDED)
         || pick(i => open(i) && i.promo_amount !== null && i.promo_amount !== undefined)
         || pick(i => open(i) && i.id === TARIFF_POPULAR)
         || pick(open)
@@ -1681,7 +1714,7 @@ function renderTariffBuyBar() {
         }
     } else {
         const t = profileData.tariffs;
-        const item = selectedTariff(t.items || []);
+        const item = selectedTariff(tariffItems());
         if (item) {
             const access = profileData.access || {};
             const switching = !!(access.hasAccess && !access.isTrial && !t.legacy);
@@ -1731,7 +1764,7 @@ function buyFromBar(button) {
         if (index >= 0) Promise.resolve(buyVoiceoverOffer(index, button)).then(renderTariffBuyBar);
         return;
     }
-    const item = profileData && profileData.tariffs ? selectedTariff(profileData.tariffs.items || []) : null;
+    const item = profileData && profileData.tariffs ? selectedTariff(tariffItems()) : null;
     if (!item) return;
     if (item.state === 'blocked_children') { closeTariffs(); showChildrenSection(); return; }
     Promise.resolve(payForTariff(item.id, button)).then(renderTariffBuyBar);
@@ -1747,13 +1780,14 @@ function renderTariffSheet() {
 
     const cards = el('tariffCards');
     // Порядок карточек задаёт админка (вкладка «Тарифы», поле «Порядок»): сервер присылает тарифы уже по нему, здесь ничего не переставляем
-    const items = t.items;
+    const items = tariffItems();
     const termList = tariffAvailableTerms(items);
     if (!termList.includes(tariffTermMonths)) tariffTermMonths = 1;
     renderTariffTerms(items, termList);
 
     setText('tariffSheetTitle', tr(activeSub ? 'tariff_sheet_title_change' : 'tariff_sheet_title_choose'));
-    setText('tariffSheetSub', tr(tariffTermMonths > 1 ? 'tariff_sheet_sub_term' : 'tariff_sheet_sub', { n: tariffTermMonths }));
+    setText('tariffSheetSub', items.length < t.items.length ? tr('tariff_sheet_sub_kids', { n: tariffMinKids })
+        : tr(tariffTermMonths > 1 ? 'tariff_sheet_sub_term' : 'tariff_sheet_sub', { n: tariffTermMonths }));
     const closeBtn = el('tariffSheetClose');
     if (closeBtn) closeBtn.setAttribute('aria-label', tr('tariff_sheet_close'));
     setText('tariffSheetBackLabel', tr('tariff_back'));
@@ -1807,7 +1841,7 @@ document.addEventListener('click', (event) => {
     if (!node) return;
     const action = node.getAttribute('data-tariff-action');
     if (action === 'close') closeTariffs();
-    else if (action === 'open') openTariffs(node.getAttribute('data-tariff-source') || 'other');
+    else if (action === 'open') openTariffs(node.getAttribute('data-tariff-source') || 'other', null, { minKids: node.getAttribute('data-tariff-kids') });
     else if (action === 'select') selectTariff(node.getAttribute('data-tariff-id'));
     else if (action === 'select-audio') selectAudioOffer(node.getAttribute('data-offer-key'));
     else if (action === 'buy') buyFromBar(node);
@@ -1892,6 +1926,7 @@ async function checkPaymentResult(retryOnce) {
         if (paid) {
             awaitingPayment = false;
             paymentSnapshot = null;
+            closeTaleOffer();
             closeTariffs();
             loadUserStories();   // закрытые сказки архива открываются сразу после оплаты
             const date = formatDate(access.endDate);
@@ -1906,11 +1941,11 @@ async function checkPaymentResult(retryOnce) {
 // =====================================================================
 // ДЕТИ (вкладка «Дети»)
 // Блок 1 — сводка: сколько детей можно добавить по тарифу, кто уже добавлен, кнопка «Добавить ребёнка»
-// (мест нет — «Обновить тариф»; детей уже 5, как в «Кидс», — кнопки нет).
+// (мест нет: в пробном — «Все добавлены», тариф ради продолжения сказок и отдельно — место для ещё одного ребёнка;
+// с оплаченным тарифом — «Обновить тариф», только тарифы, где детей больше; больше мест нет ни в одном тарифе — кнопки нет).
 // Блок 2 — карточки детей: имя, пол, язык сказок, «Изменить», «Удалить».
 // Добавление и правка — на отдельном экране kidsFormScreen (ниже).
 // =====================================================================
-const KIDS_TOP_MAX = 5;          // больше детей нет ни в одном тарифе («Кидс»)
 const TALE_LANGS = [['ru', '🇷🇺 Русский'], ['uz', "🇺🇿 O'zbekcha"], ['en', '🇬🇧 English']];
 
 function languageBadge(language) {
@@ -1918,6 +1953,10 @@ function languageBadge(language) {
 }
 function genderLabel(gender) {
     return tr(gender === 'M' ? 'btn_boy' : 'btn_girl');
+}
+// «Лайт» и «MAX»; «A», «Б» и «В»
+function joinWords(list) {
+    return list.length < 2 ? (list[0] || '') : list.slice(0, -1).join(', ') + ' ' + tr('word_and') + ' ' + list[list.length - 1];
 }
 function renderKidsSummary() {
     const box = el('kidsSummary');
@@ -1937,12 +1976,22 @@ function renderKidsSummary() {
         else if (!count) text = tr('kids_info_empty', { max });
         else text = tr('kids_info_free', { max, count, free });
         button = `<button class="primary-btn" type="button" onclick="openKidsForm()">${iconText('plus', tr('kids_btn_add'))}</button>`;
-    } else if (max >= KIDS_TOP_MAX) {
-        text = tr('kids_info_top', { max });
     } else {
-        text = tr('kids_info_full', { max });
-        const label = access.hasAccess && !access.isTrial ? 'kids_btn_upgrade' : 'btn_pick_tariff';
-        button = `<button class="primary-btn" type="button" data-tariff-action="open" data-tariff-source="children_limit">${escapeHtml(tr(label))}</button>`;
+        const bigger = tariffsForKids(count + 1);      // тарифы, где помещается ещё один ребёнок
+        const more = (cls, label) => `<button class="${cls}" type="button" data-tariff-action="open" data-tariff-source="children_limit" data-tariff-kids="${count + 1}">${escapeHtml(tr(label))}</button>`;
+        const pick = `<button class="primary-btn" type="button" data-tariff-action="open" data-tariff-source="children_limit">${escapeHtml(tr('btn_pick_tariff'))}</button>`;
+        if (access.hasAccess && access.isTrial) {
+            // Раньше здесь было «максимум, обновите тариф», хотя «Старт» и «Кидс» тоже на троих: предлагаем то, что тариф даёт на деле
+            text = tr('kids_info_trial_full', { max, date: formatDayMonth(access.endDate) });
+            if (bigger.length) text += ' ' + tr('kids_info_trial_more', { names: joinWords(bigger.map(i => `«${tariffName(i.id)}»`)) });
+            button = pick + (bigger.length ? more('kids-summary__more', 'kids_btn_more') : '');
+        } else if (access.hasAccess) {
+            text = tr(bigger.length ? 'kids_info_full' : 'kids_info_top', { max });
+            button = bigger.length ? more('primary-btn', 'kids_btn_upgrade') : '';
+        } else {
+            text = tr('kids_info_ended', { max });
+            button = pick;
+        }
     }
 
     const names = count
@@ -2596,6 +2645,143 @@ document.addEventListener('click', (event) => {
 });
 
 // =====================================================================
+// ПРЕДЛОЖЕНИЕ ТАРИФА ПОСЛЕ СКАЗКИ (решение владельца 26.12.2026)
+// В пробном периоде тарифы сам почти никто не открывает, а платят в первый час. Поэтому, когда семья дочитала сказку до конца
+// или дослушала озвучку, один раз показываем короткое окно: что даёт тариф, сколько стоит, что бесплатные дни не сгорят,
+// и кнопка «Пока попробую бесплатно». Предлагаем «Старт» (не подходит по числу детей — тот, что выделен в окне тарифов).
+// Окно появляется, когда читалку закрыли; закрыли сразу всё приложение — при следующем открытии.
+// Состояние — в localStorage: due — сказку дочитали, окно ещё не показали; done — показали (больше не показываем).
+// =====================================================================
+const TALE_OFFER_KEY = 'samba_tale_offer';
+const TALE_READ_MIN_MS = 20 * 1000;      // быстрее не прочитать: пролистали сказку, а не дочитали
+let taleOfferOpen = false;
+let taleOfferState = null;               // запасная память, если хранилище недоступно
+let taleWatch = null;                    // открытая сказка: { openedAt } — следим, дошли ли до конца
+
+function getTaleOfferState() {
+    if (taleOfferState) return taleOfferState;
+    try { return localStorage.getItem(TALE_OFFER_KEY); } catch (e) { return null; }
+}
+function setTaleOfferState(value) {
+    taleOfferState = value;
+    try { localStorage.setItem(TALE_OFFER_KEY, value); } catch (e) { /* приватный режим: до закрытия приложения помним в памяти */ }
+}
+function taleOfferAllowed() {
+    const access = (profileData && profileData.access) || {};
+    return !!(userExists && access.hasAccess && access.isTrial && profileData.tariffs && allChildren.length && getTaleOfferState() !== 'done');
+}
+// Подарок сказки от другой семьи не считаем: он не из пробного периода
+function startTaleOfferWatch(story) {
+    taleWatch = story && !story.gift && taleOfferAllowed() ? { openedAt: Date.now() } : null;
+}
+// Конец текста показался на экране, и сказка открыта не меньше 20 секунд — дочитали
+function noteTaleRead() {
+    if (!taleWatch || Date.now() - taleWatch.openedAt < TALE_READ_MIN_MS) return;
+    const text = el('readerText');
+    if (!text || !text.offsetHeight || text.getBoundingClientRect().bottom > window.innerHeight + 40) return;
+    taleWatch = null;
+    setTaleOfferState('due');
+}
+// Озвучка доиграла до конца: телефон мог лежать рядом, поэтому ждём, пока читалку закроют
+function noteTaleHeard() {
+    if (!taleWatch) return;
+    taleWatch = null;
+    setTaleOfferState('due');
+}
+// Тариф для предложения: тот же, что выделен в окне тарифов
+function taleOfferTariff() {
+    const items = profileData.tariffs.items || [];
+    const item = items.find(i => i.id === defaultTariffId(items));
+    return item && item.state !== 'blocked_children' ? item : null;
+}
+function maybeShowTaleOffer() {
+    if (getTaleOfferState() !== 'due' || !taleOfferAllowed() || taleOfferOpen || currentStory || !taleOfferTariff()) return;
+    if (document.body.classList.contains('sheet-open')) return;      // открыто другое окно (документы, время сказки) — в следующий раз
+    const sheet = el('taleOfferSheet');
+    if (!sheet) return;
+    setTaleOfferState('done');
+    trackAppEvent({ event_name: 'subscription_offer_viewed', source: 'first_story', plan_state: planStateForEvent() });
+    taleOfferOpen = true;
+    renderTaleOffer();
+    sheet.hidden = false;
+    document.body.classList.add('sheet-open');
+    showTelegramBack();
+    const panel = sheet.querySelector('.tariff-sheet__panel');
+    if (panel) { panel.scrollTop = 0; try { panel.focus({ preventScroll: true }); } catch (e) { /* не страшно */ } }
+}
+function renderTaleOffer() {
+    const item = profileData && profileData.tariffs ? taleOfferTariff() : null;
+    if (!item) return;
+    const access = profileData.access || {};
+    const name = tariffName(item.id);
+    const { promo, amount } = tariffPriceOf(item, 1);
+    const one = allChildren.length === 1;
+    const next = taleNext();
+    setText('taleOfferTitle', tr('tale_offer_title'));
+    setText('taleOfferText', [
+        next ? tr(one ? 'tale_offer_next_one' : 'tale_offer_next_many', { name: one ? allChildren[0].name : '' }) : '',
+        tr('tale_offer_text', { date: formatDayMonth(access.endDate) })
+    ].filter(Boolean).join(' '));
+    const card = el('taleOfferCard');
+    if (card) {
+        const points = [
+            item.max_children === 1 ? tr('tale_offer_point_tales_one') : tr('tale_offer_point_tales', { n: item.max_children }),
+            item.voiceovers > 0 ? trPlural('tale_offer_point_voice', item.voiceovers) : '',
+            tr('tale_offer_point_days')
+        ].filter(Boolean);
+        card.innerHTML = `
+            <div class="tale-offer__head">
+                <span class="tale-offer__name">${escapeHtml(tr('tale_offer_plan', { name }))}</span>
+                <span class="tale-offer__price"><b>${escapeHtml(formatPrice(amount))}</b> ${escapeHtml(tr(promo ? 'tariff_promo_first' : 'tariff_per_period'))}</span>
+            </div>
+            <ul class="tale-offer__points">${points.map(p => `<li>${icon('check-star')}<span>${escapeHtml(p)}</span></li>`).join('')}</ul>`;
+    }
+    setText('taleOfferGo', tr('tale_offer_go', { name }));
+    // «Другие тарифы от …» — самая низкая цена среди остальных, которые можно выбрать
+    const others = profileData.tariffs.items.filter(i => i.id !== item.id && i.state !== 'blocked_children');
+    const all = el('taleOfferAll');
+    if (all) {
+        all.hidden = !others.length;
+        if (others.length) all.textContent = tr('tale_offer_all', { price: formatPrice(Math.min(...others.map(i => tariffPriceOf(i, 1).amount))) });
+    }
+    setText('taleOfferLater', tr('tale_offer_later'));
+    const close = el('taleOfferClose');
+    if (close) close.setAttribute('aria-label', tr('first_story_close'));
+}
+function closeTaleOffer() {
+    if (!taleOfferOpen) return;
+    taleOfferOpen = false;
+    const sheet = el('taleOfferSheet');
+    if (sheet) sheet.hidden = true;
+    if (!tariffSheetOpen) document.body.classList.remove('sheet-open');
+    if (!tariffSheetOpen && !currentStory) hideTelegramBack();
+}
+document.addEventListener('click', (event) => {
+    const node = event.target.closest('[data-tale-offer]');
+    if (!node) return;
+    const action = node.getAttribute('data-tale-offer');
+    if (action === 'later') closeTaleOffer();
+    else if (action === 'all') { closeTaleOffer(); openTariffs('first_story'); }
+    else if (action === 'go') {
+        // Окно остаётся под выбором «Payme / Click»: передумал платить — видит то же предложение
+        const item = taleOfferTariff();
+        if (item) { tariffTermMonths = 1; payForTariff(item.id, node); }
+    }
+});
+document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && taleOfferOpen && !tariffSheetOpen && !payMethodState) closeTaleOffer(); });
+// Прокрутка читалки: дошли ли до конца сказки (проверяем не чаще, чем браузер рисует кадры)
+(function watchReaderScroll() {
+    const screen = el('readerScreen');
+    if (!screen) return;
+    let queued = false;
+    screen.addEventListener('scroll', () => {
+        if (queued || !taleWatch) return;
+        queued = true;
+        requestAnimationFrame(() => { queued = false; noteTaleRead(); });
+    }, { passive: true });
+})();
+
+// =====================================================================
 // ПОДАРОК ЗА СТОРИС (до 30.11.2026)
 // Сервер говорит состояние: available / waiting / pending_tale / received (остальное — скрыто).
 // Карточку с кодом и приём скриншота делает главный бот; здесь только вход и состояние.
@@ -2759,6 +2945,7 @@ async function openReader(storyId, options) {
         return;
     }
     currentStory = story;
+    startTaleOfferWatch(story);
     setText('readerTitle', story.title || '');
     const image = el('readerImg');
     if (image) {
@@ -2801,6 +2988,7 @@ async function openReader(storyId, options) {
     await loadAudioInterface();
 }
 function closeReader() {
+    noteTaleRead();    // текст короткий и поместился на экран без прокрутки (до того, как очистим читалку)
     stopReaderAudio(); // иначе озвучка продолжает играть за закрытой сказкой
     closeReportSheet();
     closeShareSheet();
@@ -2814,6 +3002,7 @@ function closeReader() {
     if (el('readerText')) el('readerText').innerHTML = '';
     currentStory = null;
     if (!tariffSheetOpen) hideTelegramBack();
+    maybeShowTaleOffer();
 }
 // =====================================================================
 // ОШИБКИ В ТЕКСТЕ («Нашли ошибку?»)
@@ -4193,7 +4382,7 @@ function bindAudioPlayer(root) {
     ['loadedmetadata', 'durationchange', 'timeupdate', 'seeked'].forEach(name => audio.addEventListener(name, paint));
     audio.addEventListener('play', () => setPlaying(true));
     audio.addEventListener('pause', () => setPlaying(false));
-    audio.addEventListener('ended', () => { setPlaying(false); audio.currentTime = 0; paint(); });
+    audio.addEventListener('ended', () => { setPlaying(false); audio.currentTime = 0; paint(); noteTaleHeard(); });
     audio.addEventListener('waiting', () => player.classList.add('is-buffering'));
     ['playing', 'canplay'].forEach(name => audio.addEventListener(name, () => player.classList.remove('is-buffering')));
     // Озвучка открывается по временной ссылке (сервер выдаёт её на 6 часов). Если ссылка устарела
