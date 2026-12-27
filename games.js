@@ -4,7 +4,7 @@
 // Сначала выбирают игру («Загадки», «Пазл», «Собери слово»), потом сказку. Проиграть нельзя: ошибка — подсказка и ещё попытка.
 // Прошли — звёздочка: одна в день за каждую игру на всю семью. Звёздочки меняют на подарки в обменнике ниже.
 // Кому игры доступны, звёздочки, цены и подарки решает сервер (GET /api/app/games, GET …/task, POST …/finish, POST …/exchange);
-// здесь только показ. Вкладка видна, когда сервер прислал в профиле games.available. Из читалки — кнопка «Поиграть» под сказкой.
+// здесь только показ. Игры включают и выключают в админке: выключенной нет ни здесь, ни в читалке. Вкладка видна, когда сервер прислал в профиле games.available. Из читалки — кнопка «Поиграть» под сказкой.
 // Помощники (api, tr, icon, openTariffs, openGiftPick…) — из app.js.
 // =====================================================================
 const GAMES = [
@@ -27,6 +27,13 @@ let gameRun = null;
 function gamesAvailable() { return !!(profileData && profileData.games && profileData.games.available); }
 const gameName = (id) => tr('games_name_' + id);
 const gameGlyph = (game) => `<svg class="game-row__icon" viewBox="0 0 24 24" aria-hidden="true">${game.path}</svg>`;
+const enabledGames = () => GAMES.filter(g => !gamesState.games || gamesState.games.includes(g.id));
+// «Загадки, пазл и слово из букв» — игры, к которым у сказки есть материал
+function gamesList(ids) {
+    const names = ids.map(id => tr('games_short_' + id));
+    const text = names.length > 1 ? `${names.slice(0, -1).join(', ')} ${tr('games_and')} ${names[names.length - 1]}` : names[0];
+    return text.charAt(0).toUpperCase() + text.slice(1);
+}
 const gamesNoStars = () => gamesState.access === 'demo' || gamesState.access === 'locked';   // без тарифа звёздочки не начисляются
 const starIcon = (on = true) => icon('star-fill', on ? 'game-star is-lit' : 'game-star');
 const gameButton = (action, label, cls = 'primary-btn') => `<button type="button" class="${cls}" data-game-action="${action}">${escapeHtml(label)}</button>`;
@@ -49,6 +56,7 @@ async function loadGames() {
         gamesFailed = false;
     } catch (err) {
         console.error('Игры:', err);
+        if (err.code === 'GAMES_OFF') { profileData.games.available = false; updateGamesTab(); renderReaderGames(); return; }   // все игры выключили, пока приложение было открыто
         gamesFailed = !gamesState;
     }
     renderGames();
@@ -61,7 +69,7 @@ function gameBalanceMarkup(st) {
         <div class="glass-panel game-balance">
             <div class="game-balance__sum">${st.stars} ${starIcon()}</div>
             <p class="game-balance__label">${escapeHtml(tr('games_balance'))}</p>
-            ${gamesNoStars() ? '' : `
+            ${gamesNoStars() || !st.day_limit ? '' : `
             <div class="game-balance__day" aria-hidden="true">${Array.from({ length: st.day_limit }, (_, i) => starIcon(i < today)).join('')}</div>
             <p class="game-balance__today">${escapeHtml(tr('games_today', { n: today, max: st.day_limit }))}</p>`}
             ${gameButton('rules', tr('games_rules'), 'game-link')}
@@ -161,10 +169,11 @@ function renderGames() {
     if (!st) { box.innerHTML = '<div class="loader-container"><div class="spinner"></div></div>'; return; }
 
     const locked = st.access === 'locked';
-    const notice = gamesNoStars()
+    const enabled = enabledGames();
+    const notice = gamesNoStars() && enabled.length
         ? `<div class="glass-panel game-notice">${icon(locked ? 'lock' : 'sparkles', 'ic--gold')}<p>${escapeHtml(tr(locked ? 'games_locked' : 'games_demo'))}</p>${gameButton('tariffs', tr('games_choose_tariff'))}</div>` : '';
-    const games = locked ? ''
-        : `<h2 class="section-title">${iconText('sparkles', tr('games_choose'))}</h2>${st.tales.length ? GAMES.map(g => gameRowMarkup(g)).join('') : `<p class="empty-note">${escapeHtml(tr('games_no_tales'))}</p>`}`;
+    const games = locked || !enabled.length ? ''
+        : `<h2 class="section-title">${iconText('sparkles', tr('games_choose'))}</h2>${st.tales.length ? enabled.map(g => gameRowMarkup(g)).join('') : `<p class="empty-note">${escapeHtml(tr('games_no_tales'))}</p>`}`;
     box.innerHTML = `
         ${gamesNoStars() && !st.stars ? '' : gameBalanceMarkup(st)}
         ${locked ? notice : games + notice}
@@ -183,7 +192,7 @@ function renderReaderGames() {
     if (!tale) { card.innerHTML = ''; return; }
     card.innerHTML = `
         <div class="reader-games__title">${iconText('sparkles', tr('games_reader_title'))}</div>
-        <p>${escapeHtml(tr(gamesNoStars() ? 'games_reader_demo' : 'games_reader_text'))}</p>
+        <p>${escapeHtml(tr(gamesNoStars() ? 'games_reader_demo' : 'games_reader_text', { games: gamesList(tale.games) }))}</p>
         ${gameButton('reader', tr('games_play'))}`;
 }
 // Сказку открыли в читалке (app.js → openReader): карточка появляется, когда известно, какие игры к ней готовы
@@ -230,6 +239,7 @@ async function startGame(gameId, tale) {
     } catch (err) {
         console.error('Игры, задание:', err);
         if (gameRun !== run || run.token !== token) return;
+        if (err.code === 'GAME_OFF' || err.code === 'GAMES_OFF') { closeGame(); showAlert(err.message); return; }
         run.taskFailed = true;
     }
     renderGame();
@@ -332,7 +342,7 @@ function renderGameFinish() {
     if (sum && !gamesNoStars()) sum.innerHTML = `${gamesState.stars} ${starIcon()}`;
     const demo = result.reason === 'access';
     const text = demo ? tr('games_finish_demo')
-        : result.star_added ? (result.today >= gamesState.day_limit ? tr('games_finish_all') : tr('games_today', { n: result.today, max: gamesState.day_limit }))
+        : result.star_added ? (gamesState.today.length >= gamesState.day_limit ? tr('games_finish_all') : tr('games_today', { n: gamesState.today.length, max: gamesState.day_limit }))
         : tr(result.reason === 'tale' ? 'games_finish_tale' : 'games_finish_today');
     const several = gamesState.tales.filter(t => t.games.includes(game)).length > 1;
     box.innerHTML = `
@@ -620,8 +630,9 @@ function renderGamesSheet() {
     let title, body;
     if (kind === 'rules') {
         title = tr('games_rules_title');
+        const rules = [1, gamesState.day_limit === GAMES.length ? 2 : '2_few', 3, 4, 5];   // часть игр выключена — «трёх игр» и «трёх звёздочек» нет
         body = `
-            <ul class="game-rules">${[1, 2, 3, 4, 5].map(n => `<li>${starIcon()}<div><b>${escapeHtml(tr(`games_rule_${n}`))}</b><span>${escapeHtml(tr(`games_rule_${n}_text`))}</span></div></li>`).join('')}</ul>
+            <ul class="game-rules">${rules.map(n => `<li>${starIcon()}<div><b>${escapeHtml(tr(`games_rule_${n}`))}</b><span>${escapeHtml(tr(`games_rule_${n}_text`))}</span></div></li>`).join('')}</ul>
             ${gameButton('sheet-close', tr('games_rules_ok'))}`;
     } else if (kind === 'lite') {
         title = tr('games_reward_lite', { plan, n: lite.amount });

@@ -268,6 +268,8 @@ const ERROR_TEXT_KEYS = {
     NOT_ENOUGH_STARS: 'games_err_stars',
     PRICE_CHANGED: 'games_err_price',
     REWARD_OFF: 'games_err_off',
+    GAME_OFF: 'games_err_game_off',
+    GAMES_OFF: 'games_err_game_off',
     HAS_COUPON: 'games_state_has_coupon',
     COOLDOWN: 'games_err_cooldown',
     GIFT_FAILED: 'games_err_gift',
