@@ -8,12 +8,12 @@
     <!-- Самообновление: при запуске и возврате в приложение проверяет, не вышла ли новая версия (номера ?v= ниже), и перезагружается -->
     <script src="self-update.js?v=1"></script>
     <link rel="preload" as="image" href="logo.webp" type="image/webp">
-    <link rel="stylesheet" href="style.css?v=38">
+    <link rel="stylesheet" href="style.css?v=39">
     
     <!-- Подключаем внешние файлы со словарями для 3 языков -->
-<script src="miniapp-ru.js?v=51"></script>
-<script src="miniapp-uz.js?v=51"></script>
-<script src="miniapp-en.js?v=51"></script>
+<script src="miniapp-ru.js?v=52"></script>
+<script src="miniapp-uz.js?v=52"></script>
+<script src="miniapp-en.js?v=52"></script>
 </head>
 <body>
     <!-- Иконки интерфейса «Шахерезады» (SVG-спрайт, ~11 КБ, ~2,3 КБ в сжатии): <svg class="ic"><use href="#i-имя"></use></svg>. Иконки правятся прямо здесь (viewBox 24×24, линия 1.8, цвет currentColor) -->
@@ -260,7 +260,7 @@
             </div>
         </div>
 
-        <!-- Вкладка: ИГРЫ (23.12.2026): «Загадки Шахерезады»; содержимое рисует games.js, кнопка внизу видна, когда игры включены на сервере -->
+        <!-- Вкладка: ИГРЫ (23.12.2026): три игры, звёздочки и обменник; содержимое рисует games.js, кнопка внизу видна, когда игры включены на сервере -->
         <div id="tabGames" class="tab-page">
             <h1 id="pageTitleGames" class="top-title">Игры</h1>
             <div id="gamesContent"></div>
@@ -321,11 +321,12 @@
         </div>
     </div>
 
-<!-- ЭКРАН ИГРЫ «ЗАГАДКИ» (поверх вкладок; рисует games.js) -->
-    <div id="gameScreen" class="reader-screen" style="display: none;">
+<!-- ЭКРАН ИГРЫ (поверх вкладок и читалки; рисует games.js): выбор сказки или игры, сама игра, итог -->
+    <div id="gameScreen" class="reader-screen game-screen" style="display: none;">
         <div class="reader-header glass-panel">
-            <button id="gameBackBtn" type="button" data-game-action="close" class="back-btn">⬅ Назад</button>
-            <span id="gameHeaderTitle" class="reader-header-title">Загадки</span>
+            <button id="gameBackBtn" type="button" data-game-action="back" class="back-btn">⬅ Назад</button>
+            <span id="gameHeaderTitle" class="reader-header-title">Игры</span>
+            <span id="gameHeaderStars" class="game-header-stars"></span>
         </div>
         <div id="gameContent" class="reader-content"></div>
     </div>
@@ -348,6 +349,8 @@
                 <div id="audio-dynamic-content"></div>
             </div>
             <div id="readerText" class="reader-text"></div>
+            <!-- «Поиграйте по этой сказке»: видна, когда к сказке готова хотя бы одна игра (games.js) -->
+            <div id="readerGames" class="glass-panel reader-games" hidden></div>
             <!-- В конце сказки — «Поделиться» и «Подарить» (такая же пара стоит и после первого абзаца, app.js → readerTextHtml) -->
             <div class="reader-actions-end">
             <!-- «Поделиться сказкой»: карточка в Telegram или ссылка на страницу сказки на сайте (app.js → ПОДЕЛИТЬСЯ) -->
@@ -547,6 +550,18 @@
                 <button id="packBuyBtn" class="audio-btn audio-btn--green" type="button" data-pack-action="buy"><span class="audio-btn__icon"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-card" xlink:href="#i-card"></use></svg></span><span>Купить</span></button>
                 <button id="packCancelBtn" class="pack-cancel" type="button" data-pack-action="close">Отмена</button>
             </div>
+        </div>
+    </div>
+
+    <!-- ОКНО ВКЛАДКИ «ИГРЫ» (27.12.2026): правила, «Лайт» себе или другу, ссылка на подарок. Рисует games.js -->
+    <div id="gamesSheet" class="tariff-sheet games-sheet" role="dialog" aria-modal="true" aria-labelledby="gamesSheetTitle" hidden>
+        <div class="tariff-sheet__backdrop" data-game-action="sheet-close"></div>
+        <div class="tariff-sheet__panel" tabindex="-1">
+            <header class="tariff-sheet__head">
+                <h2 id="gamesSheetTitle" class="tariff-sheet__title">Правила игр</h2>
+                <button id="gamesSheetClose" class="tariff-sheet__close" type="button" data-game-action="sheet-close" aria-label="Закрыть"><svg class="ic" aria-hidden="true" focusable="false"><use href="#i-close" xlink:href="#i-close"></use></svg></button>
+            </header>
+            <div id="gamesSheetBody"></div>
         </div>
     </div>
 
@@ -755,9 +770,9 @@
     <!-- Рекламные баннеры в слайдере: что считать показом и отправка событий (подключается до app.js) -->
     <script src="ads.js?v=1"></script>
     <!-- Вкладка «Игры»: загадки по сказке, звёзды и приз -->
-    <script src="games.js?v=2"></script>
+    <script src="games.js?v=3"></script>
     <!-- Короткая анкета новичка и экран «Сказки готовы!» -->
     <script src="start-form.js?v=1"></script>
-    <script src="app.js?v=65"></script>
+    <script src="app.js?v=66"></script>
 </body>
 </html>
