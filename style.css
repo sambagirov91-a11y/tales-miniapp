@@ -1107,6 +1107,8 @@ body.light-theme .tariff-feature { color: var(--text-muted); }
 .tariff-promo__left b { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-variant-numeric: tabular-nums; color: #fb923c; }
 body.light-theme .tariff-promo { background: rgba(234, 88, 12, 0.07); border-color: rgba(194, 65, 12, 0.45); }
 body.light-theme .tariff-promo__left b { color: #b5410c; }
+/* Скидка по купону из обменника звёздочек: золотая, чтобы не путать с акцией */
+.tariff-promo--coupon, body.light-theme .tariff-promo--coupon { background: rgba(var(--gold-rgb), 0.12); border-color: var(--gold-line); }
 
 /* Тариф недоступен, пока детей больше, чем он разрешает: выбрать можно, кнопка внизу ведёт к профилям детей */
 .tariff-card.is-blocked .tariff-card__head, .tariff-card.is-blocked .tariff-features { opacity: 0.6; }
@@ -1563,61 +1565,138 @@ body.light-theme .gift-pick-item { background: rgba(255, 255, 255, 0.5); }
 /* Окно выбора оплаты открывается поверх окна тарифов, пакета и подарка */
 #payMethodSheet { z-index: 210; }
 
-/* ===================== Вкладка «Игры»: «Загадки Шахерезады» (23.12.2026, games.js) ===================== */
+/* ===================== Вкладка «Игры»: три игры, звёздочки и обменник (games.js) ===================== */
 .tab-item[hidden] { display: none; }
 .has-games .tab-label { text-transform: none; font-size: 11px; letter-spacing: 0; }
 @media (max-width: 360px) { .has-games .tab-label { font-size: 9.5px; } }
+/* Экран игры открывается и поверх читалки (у неё 100), но под окном тарифов (200) */
+.game-screen { z-index: 105; }
 #gameContent { padding-top: 20px; }
-.game-sky { display: block; width: 100%; max-width: 260px; margin: 0 auto; overflow: visible; }
-.game-sky line { stroke: var(--star-off); stroke-width: 1; stroke-dasharray: 3 4; }
-.game-sky line.is-lit { stroke: var(--gold-main); stroke-dasharray: none; opacity: 0.6; }
-.game-sky use { color: var(--star-off); }
-.game-sky use.is-lit { color: var(--star-on); }
-.game-sky use.is-fresh { transform-box: fill-box; transform-origin: center; animation: gameStar 0.9s ease-out; }
-@keyframes gameStar { from { transform: scale(0.2); opacity: 0; } 60% { transform: scale(1.7); opacity: 1; } to { transform: scale(1); } }
-@media (prefers-reduced-motion: reduce) { .game-sky use.is-fresh { animation: none; } }
+.game-header-stars { justify-self: end; min-width: 24px; font-size: 17px; font-weight: 750; color: var(--gold-main); white-space: nowrap; }
+.game-star { color: var(--star-off); }
+.game-star.is-lit { color: var(--star-on); }
 
-.game-prize { padding: 22px 20px 20px; text-align: center; }
-.game-prize__count { margin-top: 12px; font-size: 18px; font-weight: 700; color: var(--gold-main); }
-.game-prize__note { margin: 8px 0 0; font-size: 14px; line-height: 1.5; color: var(--text-main); }
-.game-prize__btn { margin-top: 16px; }
-.game-intro { margin: -6px 0 16px; font-size: 14px; line-height: 1.5; color: var(--text-muted); }
+.game-balance { padding: 20px; text-align: center; }
+.game-balance__sum { display: flex; align-items: center; justify-content: center; gap: 12px; font-size: 42px; font-weight: 760; line-height: 1.1; color: var(--gold-main); }
+.game-balance__label { margin: 4px 0 0; font-size: 15px; color: var(--text-main); }
+.game-balance__day { display: flex; justify-content: center; gap: 12px; margin-top: 14px; font-size: 30px; line-height: 1; }
+.game-balance__today { margin: 10px 0 0; font-size: 14px; color: var(--text-muted); }
+.game-link {
+    display: block; min-height: 44px; margin: 14px auto 0; padding: 0 20px; border-radius: 11px; cursor: pointer; font: inherit; font-size: 15px; font-weight: 650;
+    color: var(--gold-main); background: transparent; border: 1px solid var(--gold-line); -webkit-tap-highlight-color: transparent;
+}
+.game-link:active { transform: scale(0.98); }
+.game-link--left { margin-left: 0; margin-right: 0; }
+
+/* Строка: игра, сказка */
+button.game-row { font: inherit; color: var(--text-main); cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.game-row { display: flex; align-items: center; gap: 14px; width: 100%; box-sizing: border-box; min-height: 80px; margin: 0 0 12px; padding: 12px 14px; text-align: left; }
+.game-row:not([disabled]):active { transform: scale(0.985); }
+.game-row[disabled] { opacity: 0.6; cursor: default; }
+.game-row > .game-star { flex: 0 0 auto; font-size: 26px; }
+.game-row__glyph { flex: 0 0 50px; width: 50px; height: 50px; display: grid; place-items: center; border-radius: 13px; font-size: 26px; color: var(--gold-main); background: rgba(var(--gold-rgb), 0.13); }
+.game-row__icon { width: 28px; height: 28px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linejoin: round; stroke-linecap: round; }
+.game-row__img { flex: 0 0 92px; width: 92px; height: 62px; object-fit: cover; border-radius: 11px; }
+.game-row__text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.game-row__text b { display: block; font-size: 17px; font-weight: 680; line-height: 1.3; }
+.game-row__text small { display: block; margin-top: 3px; font-size: 14px; line-height: 1.4; color: var(--text-muted); }
+
 .game-notice { padding: 18px 20px; margin-bottom: 16px; text-align: center; }
 .game-notice .ic { font-size: 28px; }
 .game-notice p { margin: 8px 0 0; font-size: 15px; line-height: 1.5; }
 .game-notice .primary-btn { margin-top: 16px; }
 
-.game-tale { display: flex; gap: 14px; padding: 14px; margin-bottom: 14px; }
-.game-tale__img { flex: 0 0 84px; width: 84px; height: 84px; object-fit: cover; border-radius: 12px; }
-.game-tale__body { flex: 1; min-width: 0; }
-.game-tale__title { font-size: 16px; font-weight: 650; line-height: 1.3; overflow-wrap: anywhere; }
-.game-tale__child { margin-top: 4px; font-size: 13px; color: var(--text-muted); }
-.game-tale__done { color: var(--ok); white-space: nowrap; }
-.game-tale__done .ic + span { margin-left: 4px; }
-.game-tale__note { margin: 10px 0 0; font-size: 13px; line-height: 1.45; color: var(--text-muted); }
-button.game-tale__play { width: auto; margin-top: 12px; padding: 12px 26px; font-size: 14px; }
-.game-tale__again { min-height: 40px; margin-top: 10px; padding: 0 16px; border-radius: 11px; cursor: pointer; font: inherit; font-size: 14px; font-weight: 650; color: var(--gold-main); background: transparent; border: 1px solid var(--gold-line); }
+/* Обменник и «Мои подарки» */
+.game-reward { padding: 14px 16px 16px; margin-bottom: 12px; }
+.game-reward__head { display: flex; align-items: center; gap: 13px; }
+.game-reward__price { flex: 0 0 auto; align-self: flex-start; font-size: 15px; font-weight: 700; color: var(--gold-main); white-space: nowrap; }
+.game-reward__note { margin: 12px 0 0; font-size: 14px; line-height: 1.45; color: var(--text-muted); }
+button.game-reward__btn { display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 48px; margin-top: 14px; padding: 10px; font-size: 15px; text-transform: none; letter-spacing: 0; }
+.game-reward__btn .ic, .game-reward__btn span { margin: 0; }
+.game-progress__labels { display: flex; justify-content: space-between; margin: 14px 0 7px; font-size: 13px; color: var(--text-muted); }
+.game-progress { height: 6px; border-radius: 3px; background: var(--star-off); overflow: hidden; }
+.game-progress i { display: block; height: 100%; border-radius: 3px; background: var(--gold-main); }
 
+/* Читалка: «Поиграйте по этой сказке» */
+.reader-games { margin: 28px 0 0; padding: 20px 18px 18px; text-align: center; }
+.reader-games[hidden], .reader-screen.is-marking .reader-games { display: none; }
+.reader-games__title { font-size: 18px; font-weight: 700; line-height: 1.35; color: var(--gold-main); }
+.reader-games p { margin: 8px 0 16px; font-size: 15px; line-height: 1.5; color: var(--text-main); }
+
+/* Экран игры */
+.game-title { margin: 4px 0 14px; font-size: 23px; font-weight: 720; line-height: 1.32; color: var(--text-main); overflow-wrap: anywhere; }
+.game-lead { margin: 0 0 6px; font-size: 14px; line-height: 1.45; color: var(--text-muted); }
+.game-title + .game-lead { margin: -8px 0 16px; }
 .game-steps { display: flex; gap: 8px; margin-bottom: 14px; }
 .game-steps i { flex: 1; height: 5px; border-radius: 3px; background: var(--star-off); }
 .game-steps i.is-now { background: rgba(var(--gold-rgb), 0.5); }
 .game-steps i.is-done { background: var(--gold-main); }
-.game-step-text { margin: 0 0 18px; font-size: 13px; color: var(--text-muted); }
-.game-question { margin: 0 0 22px; font-size: 23px; font-weight: 700; line-height: 1.35; color: var(--text-main); overflow-wrap: anywhere; }
-.game-options { display: grid; gap: 12px; }
+.game-options { display: grid; gap: 12px; margin-top: 22px; }
 .game-option {
     min-height: 58px; padding: 14px 18px; border-radius: 14px; cursor: pointer; text-align: left; font: inherit; font-size: 17px; font-weight: 600; line-height: 1.35;
     color: var(--text-main); background: var(--surface); border: 1px solid var(--surface-border); -webkit-tap-highlight-color: transparent; overflow-wrap: anywhere;
 }
 .game-option:active { transform: scale(0.98); }
-.game-option.is-right { border: 2px solid var(--ok); color: var(--ok); }
+.game-option.is-right { border: 2px solid var(--ok); color: var(--ok); opacity: 1; }
 .game-option.is-wrong { opacity: 0.45; text-decoration: line-through; }
 .game-feedback { margin: 20px 0 0; font-size: 16px; line-height: 1.5; color: var(--text-main); }
 .game-feedback.is-right { font-weight: 700; color: var(--ok); }
 .game-feedback .ic + span { margin-left: 6px; }
 .game-feedback + .primary-btn { margin-top: 18px; }
 
-.game-finish { padding-top: 10px; text-align: center; }
-.game-finish h1 { margin: 26px 0 10px; font-size: 25px; color: var(--gold-main); }
-.game-finish p { margin: 0 0 26px; font-size: 16px; line-height: 1.5; }
-.game-finish__icon { font-size: 64px; }
+/* «Пазл» */
+.game-size { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; margin-bottom: 14px; padding: 4px; border-radius: 13px; background: var(--field-bg); border: 1px solid var(--surface-border); }
+.game-size button { min-height: 44px; border: 0; border-radius: 10px; cursor: pointer; font: inherit; font-size: 15px; font-weight: 650; color: var(--text-muted); background: transparent; }
+.game-size [aria-pressed="true"] { color: var(--gold-main); background: rgba(var(--gold-rgb), 0.14); }
+.puzzle { position: relative; touch-action: pan-y; -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+.puzzle__board { position: absolute; left: 0; top: 0; overflow: hidden; border-radius: 6px; background: var(--field-bg); box-shadow: 0 0 0 2px var(--gold-line); }
+.puzzle__board img { display: block; width: 100%; height: 100%; object-fit: cover; opacity: 0.17; filter: grayscale(0.6); transition: opacity 0.25s; }
+.puzzle__board.is-peek img { opacity: 0.85; filter: none; }
+.puzzle__piece {
+    position: absolute; left: 0; top: 0; overflow: visible; outline: 0; transform-origin: 0 0; cursor: grab; touch-action: none;
+    transition: transform 0.22s ease-out; filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.45)); -webkit-tap-highlight-color: transparent;
+}
+.puzzle__piece.is-dragged { z-index: 9; cursor: grabbing; transition: none; filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.5)); }
+.puzzle__piece.is-placed { cursor: default; pointer-events: none; filter: none; }
+.puzzle__edge { fill: none; stroke: rgba(255, 255, 255, 0.5); stroke-width: 1.2; }
+.puzzle__piece.is-picked .puzzle__edge, .puzzle__piece:focus-visible .puzzle__edge { stroke: #f0d48c; stroke-width: 4; }
+.puzzle.is-done .puzzle__edge { stroke: rgba(255, 255, 255, 0.14); }
+
+/* «Собери слово» */
+.game-cover { display: block; width: 100%; aspect-ratio: 2 / 1; object-fit: cover; margin-bottom: 14px; border-radius: 16px; }
+.word-text { margin: 16px 0 20px; font-size: 20px; line-height: 1.5; color: var(--text-main); overflow-wrap: anywhere; }
+.word-gap { display: inline-block; width: 74px; height: 1em; border-bottom: 3px solid var(--gold-main); }
+.word-gap.is-right { width: auto; height: auto; border: 0; font-weight: 750; color: var(--ok); }
+.word-row { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 56px)); gap: 8px; justify-content: center; }
+.word-row button { aspect-ratio: 1; padding: 0; border-radius: 13px; cursor: pointer; font: inherit; font-size: 25px; font-weight: 750; text-transform: uppercase; color: var(--text-main); -webkit-tap-highlight-color: transparent; }
+.word-row--slots button { background: var(--field-bg); border: 2px dashed var(--star-off); }
+.word-row--slots .is-filled { border-style: solid; border-color: var(--gold-line); }
+.word-row--slots .is-right { border: 2px solid var(--ok); color: var(--ok); }
+.word-row--tiles { margin-top: 22px; }
+.word-row--tiles button { border: 0; color: var(--on-gold); background: var(--gold-grad); box-shadow: 0 4px 0 #96762f; }
+.word-row--tiles button:active { transform: translateY(3px); box-shadow: 0 1px 0 #96762f; }
+.word-row--tiles .is-used { visibility: hidden; }
+.word-note { min-height: 24px; margin: 14px 0 0; text-align: center; font-size: 15px; color: var(--text-muted); }
+.word-row.is-shaking { animation: gameShake 0.4s; }
+@keyframes gameShake { 25% { transform: translateX(-7px); } 75% { transform: translateX(7px); } }
+
+.game-finish { padding-top: 20px; text-align: center; }
+.game-finish h2 { margin: 6px 0 0; font-size: 24px; color: var(--gold-main); }
+.game-finish p { margin: 6px 0 20px; font-size: 16px; line-height: 1.5; }
+.game-finish__star { font-size: 56px; line-height: 1; color: var(--gold-main); }
+.game-finish__star.is-fresh { color: var(--star-on); animation: gameStar 0.7s ease-out; }
+@keyframes gameStar { from { transform: scale(0.2) rotate(-40deg); opacity: 0; } 60% { transform: scale(1.25); } to { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .game-finish__star.is-fresh, .word-row.is-shaking { animation: none; } .puzzle__piece { transition: none; } }
+
+/* Окно «Правила», выбор «Лайт» себе или другу, ссылка на подарок: по центру экрана, а не снизу */
+.games-sheet { z-index: 205; align-items: center; padding: 14px; }
+.games-sheet .tariff-sheet__panel { max-width: 420px; max-height: 88vh; max-height: 88dvh; padding: 22px 20px 20px; border-radius: 22px; border-bottom: 1px solid var(--surface-border); }
+.games-sheet .tariff-sheet__title { margin: 6px 0 0; color: var(--gold-main); }
+.game-rules { margin: 0 0 16px; padding: 0; list-style: none; }
+.game-rules li { display: flex; gap: 12px; padding: 11px 0; border-top: 1px solid rgba(var(--gold-rgb), 0.18); }
+.game-rules li:first-child { border-top: 0; padding-top: 0; }
+.game-rules .ic { flex: 0 0 auto; margin-top: 2px; font-size: 20px; }
+.game-rules b { display: block; font-size: 16px; line-height: 1.35; }
+.game-rules span { display: block; margin-top: 2px; font-size: 15px; line-height: 1.45; color: var(--text-muted); }
+.game-sheet__text { margin: 0 0 16px; font-size: 16px; line-height: 1.5; color: var(--text-main); }
+.game-sheet__note { margin: 8px 0 18px; font-size: 14px; line-height: 1.45; text-align: center; color: var(--text-muted); }

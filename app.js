@@ -264,7 +264,14 @@ const ERROR_TEXT_KEYS = {
     TERMS_REQUIRED: 'alert_accept_terms',
     TERMS_UPDATE_REQUIRED: 'termsRequiredError',
     LOCKED: 'paywall_text',
-    MONTH_LIMIT: 'games_prize_month',
+    MONTH_LIMIT: 'games_state_month_limit',
+    NOT_ENOUGH_STARS: 'games_err_stars',
+    PRICE_CHANGED: 'games_err_price',
+    REWARD_OFF: 'games_err_off',
+    HAS_COUPON: 'games_state_has_coupon',
+    COOLDOWN: 'games_err_cooldown',
+    GIFT_FAILED: 'games_err_gift',
+    GAMES_LOCKED: 'games_state_tariff',
     ALICE_CODE_NOT_FOUND: 'alice_code_not_found',
     NO_VOICEOVERS: 'audio_no_voiceovers',
     AUDIO_BUSY: 'audio_busy',
@@ -1294,7 +1301,7 @@ function renderHomeVoiceInfo() {
 }
 // Таймер акции на странице профиля: показываем только пока акция действует (триал, первые 48 часов)
 function startPromoTimer(deadlineMs, keepsTrialDays) {
-    const promoItem = ((profileData.tariffs && profileData.tariffs.items) || []).find(i => i.promo_amount);
+    const promoItem = ((profileData.tariffs && profileData.tariffs.items) || []).find(i => i.promo_amount && !i.coupon);
     if (!promoItem) return false;
     setIconText('promoTimerTitle', 'flame', tr('timer_title', {
         name: tariffName(promoItem.id),
@@ -1359,9 +1366,9 @@ let telegramBackBound = false;
 function onTelegramBack() {
     if (taleTimeSheetOpen) closeTaleTimeSheet();
     else if (tariffSheetOpen) closeTariffs();
+    else if (typeof gameRun !== 'undefined' && gameRun) gameBack();       // игра может быть открыта поверх читалки
     else if (taleOfferOpen) closeTaleOffer();
     else if (currentStory) closeReader();
-    else if (typeof closeGame === 'function') closeGame();
 }
 function showTelegramBack() {
     try {
@@ -1570,14 +1577,16 @@ function tariffCardMarkup(item, context) {
 
     // Бейдж: «Ваш тариф» важнее акции, акция важнее «Популярного»
     const badge = current ? `<span class="tariff-badge tariff-badge--current">${escapeHtml(tr('tariff_badge_current'))}</span>`
-        : (promo ? `<span class="tariff-badge tariff-badge--promo">${iconText('flame', tr('tariff_badge_promo'))}</span>`
+        : (item.coupon && promo ? `<span class="tariff-badge tariff-badge--popular">${iconText('star-fill', tr('tariff_badge_coupon'))}</span>`
+        : promo ? `<span class="tariff-badge tariff-badge--promo">${iconText('flame', tr('tariff_badge_promo'))}</span>`
         : (item.id === TARIFF_POPULAR ? `<span class="tariff-badge tariff-badge--popular">${escapeHtml(tr('tariff_badge_popular'))}</span>` : ''));
 
     const oldAmount = promo ? item.price_amount : (term && Number(term.discount_percent) > 0 ? item.price_amount * term.months : null);
     const per = term ? tr('tariff_per_term', { n: term.months }) : tr('tariff_per_period');
     const perMonth = term && term.monthly_amount ? `<span class="tariff-price__per">${escapeHtml(tr('tariff_per_month_equiv', { price: formatPrice(term.monthly_amount) }))}</span>` : '';
     const tag = tariffTag(item);
-    const promoLine = promo ? `
+    const promoLine = item.coupon && promo ? `
+            <span class="tariff-promo tariff-promo--coupon"><span>${escapeHtml(tr('tariff_coupon_line'))}</span></span>` : promo ? `
             <span class="tariff-promo">
                 <span>${escapeHtml(tr('tariff_promo_first'))}</span>
                 <span class="tariff-promo__left">${escapeHtml(tr('tariff_promo_left'))} <b id="tariffPromoCountdown">--:--:--</b></span>
@@ -1737,7 +1746,7 @@ function renderTariffSheet() {
     }
 
     if (tariffTimerInterval) { clearInterval(tariffTimerInterval); tariffTimerInterval = null; }
-    if (tariffTermMonths === 1 && payment.promo_active && payment.promo_deadline && t.items.some(i => i.promo_amount)) {
+    if (tariffTermMonths === 1 && payment.promo_active && payment.promo_deadline && t.items.some(i => i.promo_amount && !i.coupon)) {
         tariffTimerInterval = runCountdown(new Date(payment.promo_deadline).getTime(),
             text => { const node = el('tariffPromoCountdown'); if (node) node.textContent = text; },
             () => { tariffTimerInterval = null; reloadProfileAfterPromo(); });
@@ -2897,6 +2906,7 @@ async function openReader(storyId, options) {
 
     renderFeedbackBlocks(story);
     applyGiftReader(story);
+    if (typeof readerGamesOpened === 'function') readerGamesOpened();   // «Поиграйте по этой сказке» — games.js
     if (opts.share && !(story.gift && !story.gift.placed)) openShareSheet();
     setAudioLoading();
     await loadAudioInterface();
@@ -3553,8 +3563,6 @@ function applyGiftTexts() {
     setPlaceholder('giftFrom', tr('gift_ph_from'));
     setPlaceholder('giftMsg', tr('gift_ph_msg'));
     setText('giftNextBtn', tr('gift_next'));
-    setText('giftConfirmTotalLabel', tr('gift_confirm_total'));
-    setText('giftConfirmNote', tr('gift_confirm_note'));
     setText('giftEditBtn', tr('gift_edit'));
     setText('giftSendTitle', tr('gift_send_title'));
     setText('giftSendNote', tr('gift_send_note'));
@@ -3566,9 +3574,13 @@ function applyGiftTexts() {
 function updateGiftSheetTexts() {
     const confirm = giftSheetState.step === 'confirm';
     setText('giftSheetTitle', tr(confirm ? 'gift_confirm_title' : 'gift_title'));
-    setText('giftSheetSub', tr(confirm ? 'gift_confirm_sub' : 'gift_sub'));
+    setText('giftSheetSub', tr(confirm ? (giftSheetState.stars ? 'games_gift_sub' : 'gift_confirm_sub') : 'gift_sub'));
     const pay = el('giftPayBtn');
-    if (pay && !giftSheetState.busy) pay.innerHTML = `<span class="audio-btn__icon">${icon('card')}</span><span>${escapeHtml(tr('gift_pay'))}</span>`;
+    const stars = giftSheetState.stars;                          // подарок за звёздочки из обменника (games.js), а не за деньги
+    if (pay && !giftSheetState.busy) pay.innerHTML = `<span class="audio-btn__icon">${icon(stars ? 'star-fill' : 'card')}</span><span>${escapeHtml(stars ? tr('games_exchange_for', { n: stars }) : tr('gift_pay'))}</span>`;
+    setText('giftConfirmTotalLabel', tr(stars ? 'games_gift_total' : 'gift_confirm_total'));
+    setText('giftConfirmTotal', stars ? tr('games_gift_stars', { n: stars }) : formatPrice(giftSheetState.price));
+    setText('giftConfirmNote', tr(stars ? 'games_gift_note' : 'gift_confirm_note'));
 }
 function updateGiftSendButtons() {
     const telegram = el('giftSendTelegramBtn');
@@ -3761,7 +3773,7 @@ function setGiftStep(step) {
 }
 // Читалка → «Подарить…»: спрашиваем сервер, можно ли подарить эту сказку и на каких языках
 // Без аргумента — сказка, открытая в читалке; со сказкой — из списка («Подарить ещё», выбор сказки). Подаренную сказку тоже можно подарить дальше.
-async function openGiftSheet(forStoryId) {
+async function openGiftSheet(forStoryId, stars) {
     const fromReader = !forStoryId;
     const storyId = forStoryId || (currentStory && currentStory.id);
     if (!storyId || giftSheetState.open || giftSheetState.busy) return;
@@ -3785,6 +3797,7 @@ async function openGiftSheet(forStoryId) {
     giftSheetState.storyId = storyId;
     giftSheetState.languages = languages.map(item => item[0]);
     giftSheetState.price = Number(options.price) || 0;
+    giftSheetState.stars = Number(stars) || 0;
     giftSheetState.draft = null;
 
     giftBindNameRow();
@@ -3842,11 +3855,11 @@ function giftToConfirm() {
     if (el('giftConfirmFrom')) el('giftConfirmFrom').hidden = !from;
     setText('giftConfirmMsg', message ? tr('gift_confirm_msg', { msg: message }) : '');
     if (el('giftConfirmMsg')) el('giftConfirmMsg').hidden = !message;
-    setText('giftConfirmTotal', formatPrice(giftSheetState.price));
     setGiftStep('confirm');
 }
 // «Оформить подарок»: сервер создаёт подарок и выдаёт ссылку Payme; сумма должна совпасть с показанной
 async function payForGift() {
+    if (giftSheetState.stars) { giftForStars(); return; }
     const draft = giftSheetState.draft;
     const pay = el('giftPayBtn');
     if (!draft || giftSheetState.busy) return;
@@ -3881,6 +3894,39 @@ async function payForGift() {
         if (pay && pay.isConnected) { pay.disabled = false; updateGiftSheetTexts(); }
     }
 }
+// Обменник на вкладке «Игры» → «Сказка в подарок»: выбор сказки и те же окна, но вместо оплаты — звёздочки
+async function startGiftForStars(stars) {
+    if (!userStories.length) await loadUserStories();
+    openGiftPick(stars);
+}
+async function giftForStars() {
+    const { draft, storyId, stars } = giftSheetState;
+    if (!draft || giftSheetState.busy) return;
+    const pay = el('giftPayBtn');
+    giftSheetState.busy = true;
+    if (pay) { pay.disabled = true; pay.innerHTML = `<span class="audio-btn__icon">${icon('hourglass')}</span><span>${escapeHtml(tr('games_gift_busy'))}</span>`; }
+    try {
+        await api('/api/app/games/exchange', {
+            method: 'POST',
+            body: { reward: 'gift', stars, gift: { storyId, childName: draft.name, gender: draft.gender, language: draft.language, senderLabel: draft.from, message: draft.message } }
+        });
+        haptic('success');
+        closeGiftSheet();
+        switchAppTab('stories');
+        giftState.part = 'sent';
+        setGiftView('gifts');
+        renderGifts();
+        showAlert(tr('games_ok_gift', { name: draft.name }));
+    } catch (err) {
+        console.error(err);
+        if (err && err.code === 'CHILD_NAME_SEVERAL') showAlert(oneNameText());
+        else if (err && err.code === 'CHILD_NAME_SCRIPT') showAlert(nameHintText(draft.language));
+        else showAlert(err.message || tr('error_generic'));
+    } finally {
+        giftSheetState.busy = false;
+        if (pay) { pay.disabled = false; updateGiftSheetTexts(); }
+    }
+}
 // Вернулись из Payme: смотрим, оплачен ли подарок
 function checkGiftPaymentReturn() {
     if (!awaitingGiftPayment && !giftPending) return;
@@ -3896,8 +3942,9 @@ function updateGiftPromo() {
 function giftPickable() {
     return userStories.filter(st => !st.locked);
 }
-function openGiftPick() {
+function openGiftPick(stars) {
     if (giftPickState.open || giftSheetState.open) return;
+    giftPickState.stars = Number(stars) || 0;
     const stories = giftPickable();
     if (!stories.length) { showAlert(tr('gift_pick_empty')); return; }
     const list = el('giftPickList');
@@ -3925,7 +3972,7 @@ function closeGiftPick() {
 // Выбрали сказку: закрываем список и открываем форму подарка для неё
 function giftPickStory(storyId) {
     closeGiftPick();
-    openGiftSheet(storyId);
+    openGiftSheet(storyId, giftPickState.stars);
 }
 
 // ---------- Отправитель: «Отправить подарок» ----------
