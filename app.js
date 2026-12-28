@@ -292,6 +292,11 @@ const ERROR_TEXT_KEYS = {
     LANGUAGE_UNAVAILABLE: 'gift_err_lang',
     BAD_STATUS: 'gift_err_status',
     NAME_PURGED: 'gift_err_purged',
+    BAD_EMAIL: 'email_err_bad',
+    EMAIL_LIMIT: 'email_err_limit',
+    EMAIL_LATER: 'email_err_later',
+    EMAIL_FAILED: 'email_err_failed',
+    EMAIL_OFF: 'email_err_failed',
     NETWORK: 'error_network'
 };
 async function api(path, options) {
@@ -836,6 +841,132 @@ document.addEventListener('click', (event) => {
     else if (event.target.closest('[data-tale-time-close]')) closeTaleTimeSheet();
 });
 document.addEventListener('keydown', (event) => { if (event.key === 'Escape') closeTaleTimeSheet(); });
+
+// ---------- «Ваша почта» (28.12.2026): необязательный адрес для новостей, акций и скидок ----------
+// Отметка о согласии никогда не стоит заранее; без неё «Сохранить» не нажать. Сервер (family_email.js) присылает profileData.email:
+// { address, status, suggested }; status: none — не указана, pending — ждёт подтверждения из письма, on — письма приходят, off — отписался.
+// null — почта на сервере не подключена, строки нет. Письма о вечерней сказке это окно не меняет.
+let mailSheetOpen = false;
+let mailForm = null;                 // { address, consent } — человек вписывает адрес; null — показываем то, что сохранено
+let mailBusy = false;
+let mailNote = '';                   // строка под кнопкой: ошибка или «Письмо отправлено»
+const mailInfo = () => (profileData && profileData.email) || null;
+function renderMailRow() {
+    const row = el('mailRow'), info = mailInfo();
+    if (!row) return;
+    row.style.display = info ? '' : 'none';
+    if (!info) return;
+    setText('lblMail', tr('lbl_email'));
+    setText('mailHint', info.status === 'none' ? tr('email_hint') : info.status === 'pending' ? tr('email_hint_pending') : info.status === 'off' ? tr('email_hint_off') : info.address);
+    setText('mailBtn', tr(info.status === 'none' ? 'email_add' : info.status === 'pending' ? 'email_open' : 'email_edit'));
+}
+function renderMailSheet() {
+    const body = el('mailSheetBody'), info = mailInfo();
+    if (!body || !info) return;
+    const off = mailBusy ? ' disabled' : '';
+    const main = (action, key, disabled) => `<button class="first-story__btn" type="button" data-mail-action="${action}"${disabled || off}>${escapeHtml(tr(key))}</button>`;
+    const link = (action, key) => `<button class="mail-link" type="button" data-mail-action="${action}"${off}>${escapeHtml(tr(key))}</button>`;
+    const note = `<p id="mailNote" class="mail-note mail-note--msg" role="status">${escapeHtml(mailNote)}</p>`;
+    let title = 'email_title', sub = 'email_sub';
+    if (mailForm) {
+        body.innerHTML = `
+            <label for="mailInput">${escapeHtml(tr('email_field'))}</label>
+            <input type="email" id="mailInput" inputmode="email" autocomplete="email" autocapitalize="none" spellcheck="false" maxlength="254" placeholder="name@gmail.com" value="${escapeHtml(mailForm.address)}"${off}>
+            <label class="mail-consent"><input type="checkbox" id="mailConsent"${mailForm.consent ? ' checked' : ''}${off}><span class="mail-consent__box"></span><span>${escapeHtml(tr('email_consent'))}</span></label>
+            <p class="mail-note">${tr('email_note')}</p>
+            ${main('save', mailBusy ? 'saving' : 'email_save', mailFormReady() ? '' : ' disabled')}${note}`;
+    } else if (info.status === 'pending') {
+        title = 'email_confirm_title'; sub = 'email_confirm_sub';
+        body.innerHTML = `${main('close', 'email_confirm_ok')}<div class="mail-links">${link('resend', 'email_resend')}${link('edit', 'email_other')}</div>${note}<div class="mail-links">${link('remove', 'email_remove')}</div>`;
+    } else {
+        const on = info.status === 'on';
+        sub = on ? 'email_on_sub' : 'email_off_sub';
+        body.innerHTML = `<div class="mail-state">${escapeHtml(info.address)}</div>${main('edit', on ? 'email_edit' : 'email_again')}<div class="mail-links">${on ? link('unsubscribe', 'email_unsubscribe') : ''}${link('remove', 'email_remove')}</div>${note}`;
+    }
+    setText('mailSheetTitle', tr(title));
+    setText('mailSheetSub', tr(sub, { email: info.address }));
+}
+const mailFormReady = () => !!mailForm && mailForm.consent && /^\S+@\S+\.\S{2,}$/.test(mailForm.address.trim());
+function openMailSheet() {
+    const sheet = el('mailSheet'), info = mailInfo();
+    if (!sheet || !info) return;
+    mailNote = '';
+    mailForm = info.status === 'none' ? { address: info.suggested || '', consent: false } : null;
+    mailSheetOpen = true;
+    renderMailSheet();
+    const close = el('mailSheetClose');
+    if (close) close.setAttribute('aria-label', tr('first_story_close'));
+    sheet.hidden = false;
+    document.body.classList.add('sheet-open');
+    showTelegramBack();
+    const panel = sheet.querySelector('.tariff-sheet__panel');
+    if (panel) { panel.scrollTop = 0; try { panel.focus({ preventScroll: true }); } catch (e) { /* не страшно */ } }
+}
+function closeMailSheet() {
+    if (!mailSheetOpen) return;
+    mailSheetOpen = false;
+    const sheet = el('mailSheet');
+    if (sheet) sheet.hidden = true;
+    document.body.classList.remove('sheet-open');
+    hideTelegramBack();
+    const button = el('mailBtn');
+    if (button) { try { button.focus({ preventScroll: true }); } catch (e) { /* не страшно */ } }
+}
+// Запрос к серверу: ответ всегда приносит новое состояние почты
+async function mailRequest(path, options, doneKey) {
+    if (mailBusy) return;
+    mailBusy = true;
+    mailNote = '';
+    renderMailSheet();
+    try {
+        const data = await api('/api/app/email' + path, options);
+        profileData.email = { suggested: '', ...data.email };
+        mailForm = null;
+        mailNote = doneKey ? tr(doneKey) : '';
+        if (data.email.status === 'none') closeMailSheet();
+    } catch (err) {
+        console.error('Почта:', err);
+        mailNote = err.message || tr('error_generic');
+        // Адрес сохранён, но письмо не ушло: дальше — «Отправить ещё раз»
+        if (err.data && err.data.email) { profileData.email = { suggested: '', ...err.data.email }; mailForm = null; }
+    }
+    mailBusy = false;
+    renderMailRow();
+    if (mailSheetOpen) renderMailSheet();
+}
+document.addEventListener('click', (event) => {
+    const node = event.target.closest('[data-mail-action]');
+    if (!node) return;
+    const action = node.getAttribute('data-mail-action'), info = mailInfo();
+    if (action === 'close') closeMailSheet();
+    else if (action === 'save' && mailFormReady()) mailRequest('', { method: 'POST', body: { email: mailForm.address.trim(), consent: mailForm.consent } });
+    else if (action === 'edit') { mailForm = { address: info.address, consent: false }; mailNote = ''; renderMailSheet(); }
+    else if (action === 'resend') mailRequest('/resend', { method: 'POST', body: {} }, 'email_resent');
+    else if (action === 'unsubscribe') mailRequest('/unsubscribe', { method: 'POST', body: {} });
+    else if (action === 'remove') mailRequest('', { method: 'DELETE' });
+});
+function onMailInput(event) {
+    if (!mailForm || (event.target.id !== 'mailInput' && event.target.id !== 'mailConsent')) return;
+    mailForm = { address: el('mailInput').value, consent: el('mailConsent').checked };
+    const button = document.querySelector('#mailSheetBody [data-mail-action="save"]');
+    if (button) button.disabled = !mailFormReady();
+    if (mailNote) { mailNote = ''; setText('mailNote', ''); }
+}
+document.addEventListener('input', onMailInput);
+document.addEventListener('change', onMailInput);
+document.addEventListener('keydown', (event) => { if (event.key === 'Escape') closeMailSheet(); });
+// Подтвердили адрес в почте и вернулись в приложение: узнаём новое состояние
+document.addEventListener('visibilitychange', async () => {
+    const info = mailInfo();
+    if (document.visibilityState !== 'visible' || !info || info.status !== 'pending' || mailBusy) return;
+    try {
+        const data = await api('/api/app/me');
+        if (!data.email || mailBusy) return;
+        profileData.email = data.email;
+        renderMailRow();
+        if (mailSheetOpen && !mailForm) renderMailSheet();
+    } catch (e) { /* проверим при следующем возвращении */ }
+});
 function applyLanguage() {
     document.documentElement.lang = currentLang;
 
@@ -860,6 +991,7 @@ function applyLanguage() {
     setText('kidsFormCancelBtn', tr('btn_cancel'));
 
     renderTaleTime();
+    renderMailRow();
     setText('lblAppLang', tr('lbl_app_lang'));
     setText('lblAppTheme', tr('lbl_app_theme'));
     updateThemeButton();
@@ -1367,6 +1499,7 @@ function tariffAudioAllowed() {
 let telegramBackBound = false;
 function onTelegramBack() {
     if (taleTimeSheetOpen) closeTaleTimeSheet();
+    else if (mailSheetOpen) closeMailSheet();
     else if (tariffSheetOpen) closeTariffs();
     else if (typeof gameRun !== 'undefined' && gameRun) gameBack();       // игра может быть открыта поверх читалки
     else if (taleOfferOpen) closeTaleOffer();

@@ -141,14 +141,14 @@ body.light-theme .theme-btn { background: rgba(255,255,255,0.5); }
 #formTitle { font-size: 22px; font-weight: 700; margin-bottom: 20px; color: var(--text-main); }
 label { display: block; font-size: 14px; color: var(--text-muted); margin-bottom: 8px; font-weight: 500; }
 
-input[type="text"], input[type="number"], select {
+input[type="text"], input[type="email"], input[type="number"], select {
     background-color: rgba(0, 0, 0, 0.2); color: var(--text-main); border: 1px solid var(--glass-border); 
     padding: 16px; border-radius: 12px; width: 100%; box-sizing: border-box; margin-bottom: 20px; 
     font-size: 16px; outline: none; backdrop-filter: blur(8px); transition: 0.3s;
 }
-body.light-theme input[type="text"], body.light-theme input[type="number"], body.light-theme select { background-color: rgba(255,255,255,0.4); }
+body.light-theme input[type="text"], body.light-theme input[type="email"], body.light-theme input[type="number"], body.light-theme select { background-color: rgba(255,255,255,0.4); }
 input:focus, select:focus { border-color: var(--gold-main); box-shadow: 0 0 12px rgba(var(--gold-rgb), 0.2); }
-#taleTimeRow[style*="none"] + .settings-row { border-top: 0; }
+#taleTimeRow[style*="none"] + .settings-row, #taleTimeRow[style*="none"] + #mailRow[style*="none"] + .settings-row { border-top: 0; }
 .settings-row { gap: 14px; }
 .settings-row__label { margin: 0; font-size: inherit; font-weight: inherit; color: inherit; text-align: left; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
 .settings-row__label small { font-size: 13px; font-weight: 400; line-height: 1.35; opacity: 0.7; }
@@ -1700,3 +1700,24 @@ button.game-reward__btn { display: flex; align-items: center; justify-content: c
 .game-rules span { display: block; margin-top: 2px; font-size: 15px; line-height: 1.45; color: var(--text-muted); }
 .game-sheet__text { margin: 0 0 16px; font-size: 16px; line-height: 1.5; color: var(--text-main); }
 .game-sheet__note { margin: 8px 0 18px; font-size: 14px; line-height: 1.45; text-align: center; color: var(--text-muted); }
+
+/* =====================================================================
+   «ВАША ПОЧТА» (28.12.2026): строка в настройках и окно с согласием на рекламные письма
+   ===================================================================== */
+#mailRow .settings-row__label small { overflow-wrap: anywhere; }
+#mailBtn { flex: none; white-space: nowrap; }
+#mailSheet input[type="email"] { margin-bottom: 16px; }
+#mailSheet .mail-consent { position: relative; display: flex; align-items: flex-start; gap: 12px; margin: 0 0 12px; font-size: 14.5px; line-height: 1.45; font-weight: 400; color: var(--text-main); cursor: pointer; }
+.mail-consent input { position: absolute; opacity: 0; width: 24px; height: 24px; margin: 0; }
+.mail-consent__box { flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin-top: -1px; box-sizing: border-box; border: 2px solid var(--gold-main); border-radius: 7px; }
+.mail-consent input:checked + .mail-consent__box { background: var(--gold-main); }
+.mail-consent input:checked + .mail-consent__box::after { content: ""; width: 5px; height: 10px; margin-top: -3px; border: solid var(--on-gold); border-width: 0 2.5px 2.5px 0; transform: rotate(45deg); }
+.mail-consent input:focus-visible + .mail-consent__box { box-shadow: 0 0 0 3px rgba(var(--gold-rgb), 0.35); }
+.mail-note { margin: 0 0 18px; font-size: 13px; line-height: 1.45; color: var(--text-muted); }
+.mail-note a { color: var(--gold-main); font-weight: 600; text-decoration: none; }
+.mail-note--msg { margin: 12px 0 0; text-align: center; font-size: 14px; color: var(--text-main); }
+.mail-note--msg:empty { display: none; }
+.mail-state { margin: 0 0 18px; padding: 14px 16px; border: 1px solid var(--glass-border); border-radius: 12px; font-size: 16px; font-weight: 600; color: var(--text-main); overflow-wrap: anywhere; }
+.mail-links { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 20px; margin-top: 8px; }
+.mail-link { min-height: 44px; padding: 0 4px; border: 0; background: none; font: inherit; font-size: 14.5px; font-weight: 600; color: var(--gold-main); cursor: pointer; }
+.mail-link[disabled] { opacity: 0.5; cursor: default; }
